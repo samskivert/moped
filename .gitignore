@@ -6,3 +6,4 @@ target
 native/build
 macapp/Moped.app
 macapp/*.dmg
+project/project

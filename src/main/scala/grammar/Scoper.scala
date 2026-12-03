@@ -6,6 +6,7 @@ package moped.grammar
 
 import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
+import scala.util.control.NonFatal
 import moped._
 import moped.grammar.Matcher
 
@@ -84,7 +85,7 @@ class Scoper (grammar :Grammar, matcher :Matcher, buf :Buffer, procs :List[Selec
       rethinkEnd = -1
     }
   } catch {
-    case e :Throwable =>
+    case NonFatal(e) =>
       println(s"Rethink choked (for $this)")
       e.printStackTrace()
   }

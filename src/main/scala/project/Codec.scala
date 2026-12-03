@@ -5,6 +5,7 @@
 package moped.project
 
 import java.nio.file.Paths
+import scala.util.control.NonFatal
 import moped._
 
 /** Converts various `Project` data types to/from strings. */
@@ -42,7 +43,7 @@ class CodecImpl (private val idSep :String, private val rootSep :String) {
     }
     case _ => None
   } catch {
-    case ex :Throwable => println("Invalid Project id '$string'") ; None
+    case NonFatal(ex) => println("Invalid Project id '$string'") ; None
   }
 
   /** Converts a [[Project.Root]] to a string. */

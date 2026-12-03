@@ -11,6 +11,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, FileVisitResult, Path, Paths, SimpleFileVisitor}
 import java.util.HashMap
 import java.util.regex.Pattern
+import scala.util.control.NonFatal
 import com.google.common.collect.HashMultimap
 import org.reflections.Reflections
 
@@ -183,7 +184,7 @@ class PackageManager (log :Logger) extends AbstractService with PackageService {
     var impl = clazz.getClassLoader.loadClass("moped." + meta.impl)
     serviceMap.put(clazz.getName, impl)
   } catch {
-    case e :Throwable => log.log(s"Failed to register service $clazz: $e")
+    case NonFatal(e) => log.log(s"Failed to register service $clazz: $e")
   }
 
   private def registerMajor (clazz :Class[?]) :Unit = try {
@@ -198,7 +199,7 @@ class PackageManager (log :Logger) extends AbstractService with PackageService {
     }
     meta.ints foreach { interps.put(_, meta.name) }
   } catch {
-    case e :Throwable => log.log(s"Failed to register major mode $clazz: $e")
+    case NonFatal(e) => log.log(s"Failed to register major mode $clazz: $e")
   }
 
   private def registerMinor (clazz :Class[?]) :Unit = try {
@@ -207,7 +208,7 @@ class PackageManager (log :Logger) extends AbstractService with PackageService {
     minorMap.put(meta.name, clazz)
     meta.tags foreach { minorTags.put(_, meta.name) }
   } catch {
-    case e :Throwable => log.log(s"Failed to register minor mode $clazz: $e")
+    case NonFatal(e) => log.log(s"Failed to register minor mode $clazz: $e")
   }
 
   // scan the classpath for annotated classes and register them

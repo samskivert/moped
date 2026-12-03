@@ -26,6 +26,7 @@ import javafx.scene.shape.Rectangle
 import javafx.scene.text.{Font, Text, TextBoundsType}
 
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 import collection.{Seq => SeqV}
 
 import moped._
@@ -416,7 +417,7 @@ class BufferArea (val bview :BufferViewImpl, val disp :DispatcherImpl) extends R
         requestLayout()
 
       } catch {
-        case e :Throwable =>
+        case NonFatal(e) =>
           throw new RuntimeException(
             s"updateVizLines otop=$otop top=$top bot=$bot lines=${lines.size} " +
               s"vlines=$viewLines ccount=$preChildCount", e)

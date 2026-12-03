@@ -5,6 +5,7 @@
 package moped.impl
 
 import java.lang.reflect.InvocationTargetException
+import scala.util.control.NonFatal
 import javafx.scene.input.{KeyCode, KeyEvent}
 
 import moped._
@@ -88,7 +89,7 @@ class DispatcherImpl (window :WindowImpl, resolver :ModeResolver, view :BufferVi
         }
       }
       catch {
-        case e :Throwable =>
+        case NonFatal(e) =>
           window.emitError(e)
           window.emitStatus(s"Failed to resolve minor mode '$mode'. See *messages* for details.")
       }
@@ -220,7 +221,7 @@ class DispatcherImpl (window :WindowImpl, resolver :ModeResolver, view :BufferVi
   protected def fallbackToText = true
 
   private def resolveMajorOrText = try resolveMajor catch {
-    case t :Throwable =>
+    case NonFatal(t) =>
       window.emitError(t)
       resolver.resolveMajor("text", view, mline, this, Nil) // fall back to text mode
   }

@@ -5,6 +5,7 @@
 package moped
 
 import java.util.function.{BiConsumer, Consumer, Function}
+import scala.util.control.NonFatal
 
 abstract class ValueReactor[T] extends Reactor {
   import Impl._
@@ -55,11 +56,13 @@ abstract class ValueReactor[T] extends Reactor {
     // expect to be notified of that change; but if the slot throws an exception, we need to take
     // care of disconnecting because the returned connection will never reach the caller
     val conn = onValueAt(prio)(slot)
+    var notified = false
     try {
       slot(getForNotify)
+      notified = true
       conn
-    } catch {
-      case e :Throwable => conn.close(); throw e
+    } finally {
+      if (!notified) conn.close()
     }
   }
 
@@ -95,7 +98,7 @@ abstract class ValueReactor[T] extends Reactor {
         try {
           cons.notify(value, ovalue)
         } catch {
-          case t :Throwable =>
+          case NonFatal(t) =>
             if (err == null) err = new ReactionException()
             err `addSuppressed` t
         }

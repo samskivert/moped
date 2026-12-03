@@ -8,6 +8,7 @@ import java.io._
 import java.nio.file.Path
 
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 import collection.mutable.ArrayBuffer
 
 import moped._
@@ -67,7 +68,7 @@ object Process {
         while ({ line = bin.readLine ; line } != null) append(line)
         bin.close()
       } catch {
-        case e :Throwable =>
+        case NonFatal(e) =>
           var sout = new StringWriter
           e.printStackTrace(new PrintWriter(sout))
           append(e.getMessage)

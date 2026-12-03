@@ -15,6 +15,7 @@ import javafx.geometry.Rectangle2D
 import javafx.scene.SnapshotParameters
 import javafx.scene.input.{KeyCode, KeyEvent, MouseButton, MouseEvent}
 import javax.imageio.ImageIO
+import scala.util.control.NonFatal
 
 import moped._
 
@@ -171,7 +172,7 @@ class Server (app :Moped) extends Thread {
       case _ => Some(s"error: unknown command '$cmd'")
     } catch {
       case e :ExecutionException => Some(s"error: ${e.getCause}")
-      case e :Throwable => Some(s"error: $e")
+      case NonFatal(e) => Some(s"error: $e")
     }
   }
 

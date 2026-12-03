@@ -4,6 +4,8 @@
 
 package moped
 
+import scala.util.control.NonFatal
+
 /** Tags a segment of a line with a value. This is used for CSS style spans, and also allows modes
   * to tag arbitrary segments of the buffer with data.
   *
@@ -138,7 +140,7 @@ class Tags {
       maxex = vts.foldLeft(Int.MaxValue)((mx, vt) => math.min(vt.end, mx))
     }
   } catch {
-    case t :Throwable =>
+    case NonFatal(t) =>
       println(s"Visit choked $this ($tags)")
       t.printStackTrace(System.out)
   }

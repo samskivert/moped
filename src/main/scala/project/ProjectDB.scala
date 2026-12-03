@@ -8,6 +8,7 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.Collectors
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 import moped._
 
 /** Maintains metadata for all projects known to a project space. */
@@ -57,7 +58,7 @@ class ProjectDB (exec :Executor, wsroot :Path, log :Logger) {
           val info = Info(root, pdir.getFileName.toString, lines.tail.flatMap(codec.readId).toSet)
           toInfo.put(root, info)
         } catch {
-          case e :Throwable => log.log(s"Failed to resolve info for $pdir: $e")
+          case NonFatal(e) => log.log(s"Failed to resolve info for $pdir: $e")
         }
       }
       writeConfig()

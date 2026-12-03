@@ -11,6 +11,7 @@ import java.io.File
 import java.nio.file.{Files, Path, Paths}
 import java.util.concurrent.Executors
 import java.util.{List => JList, ArrayList, Timer, TimerTask}
+import scala.util.control.NonFatal
 import javafx.animation.{KeyFrame, Timeline}
 import javafx.application.{Application, Platform}
 import javafx.event.{ActionEvent, EventHandler}
@@ -146,7 +147,7 @@ object Moped {
       )
     } catch {
       case uoe :UnsupportedOperationException => // oh well
-      case t :Throwable => t.printStackTrace(System.err)
+      case NonFatal(t) => t.printStackTrace(System.err)
     }
     // if there's already a Moped instance running, pass our args to it and exit; otherwise launch
     // our fully operational mothership
@@ -168,7 +169,7 @@ object Moped {
       true
     } catch {
       case e :ConnectException => false
-      case e :Throwable => e.printStackTrace(System.err) ; false
+      case NonFatal(e) => e.printStackTrace(System.err) ; false
     }
   }
 }

@@ -9,6 +9,7 @@ import java.io.{InputStream, InputStreamReader, OutputStreamWriter}
 import java.nio.file.{Path, Paths}
 import java.util.concurrent.{Executor => JExecutor}
 import java.util.function.Consumer
+import scala.util.control.NonFatal
 import moped._
 
 /** Factory methods &c for [[SubProcess]. */
@@ -97,7 +98,7 @@ object SubProcess {
           line != null
         }) {}
       } catch {
-        case err :Throwable => onError(err)
+        case NonFatal(err) => onError(err)
       }
     }
     thread
@@ -178,6 +179,6 @@ class SubProcess (config :SubProcess.Config, events :Signal[SubProcess.Event]) e
     startReader(false, process.getInputStream)
     startReader(true , process.getErrorStream)
   } catch {
-    case err :Throwable => events.emit(Failure(err, true))
+    case NonFatal(err) => events.emit(Failure(err, true))
   }
 }

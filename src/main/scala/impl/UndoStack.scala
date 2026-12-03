@@ -4,6 +4,8 @@
 
 package moped.impl
 
+import scala.util.control.NonFatal
+
 import collection.mutable.ArrayBuffer
 import collection.{Seq => SeqV}
 
@@ -48,7 +50,7 @@ class UndoStack (buffer :BufferImpl) extends Undoer {
       _undoing = true
       try action.undo()
       catch {
-        case t :Throwable => println(s"Undo choke: $action") ; t.printStackTrace(System.err)
+        case NonFatal(t) => println(s"Undo choke: $action") ; t.printStackTrace(System.err)
       }
       finally _undoing = false
       // accumulate the undone edits to the redo stack as a redo action

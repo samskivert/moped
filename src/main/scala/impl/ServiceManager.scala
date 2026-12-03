@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException
 import java.nio.file.Path
 import collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 
 import moped._
 
@@ -55,7 +56,7 @@ class ServiceManager (app :Moped) extends AbstractService with MetaService {
       ctor.newInstance(params.asInstanceOf[Array[Object]]*).asInstanceOf[T]
     } catch {
       case ite :InvocationTargetException => fail(ite.getCause)
-      case t :Throwable => fail(t)
+      case NonFatal(t) => fail(t)
     }
   }
 
@@ -78,7 +79,7 @@ class ServiceManager (app :Moped) extends AbstractService with MetaService {
     services.asMap.values.forEach { svc =>
       try svc.willShutdown()
       catch {
-        case ex :Throwable => app.logger.log(s"Failed to shutdown $svc", ex)
+        case NonFatal(ex) => app.logger.log(s"Failed to shutdown $svc", ex)
       }
     }
   }

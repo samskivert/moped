@@ -4,6 +4,7 @@
 
 import java.{util => ju}
 import java.util.{function => juf}
+import scala.util.control.NonFatal
 
 package object moped {
 
@@ -33,11 +34,11 @@ package object moped {
   @inline def using[R <: AutoCloseable, T] (rsrc :R)(block :(R => T)) :T = {
     var exn :Throwable = null
     try block(rsrc)
-    catch { case t :Throwable => exn = t ; throw t }
+    catch { case NonFatal(t) => exn = t ; throw t }
     finally {
       if (exn == null) rsrc.close()
       else try rsrc.close()
-      catch { case t :Throwable => exn.addSuppressed(t) }
+      catch { case NonFatal(t) => exn.addSuppressed(t) }
     }
   }
 

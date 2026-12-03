@@ -9,6 +9,7 @@ import java.nio.file.Path
 import scala.annotation.nowarn
 import scala.collection.mutable.{Map => MMap}
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 import com.google.gson.{Gson, JsonElement}
 import org.eclipse.lsp4j._
 
@@ -446,7 +447,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
           val edited = Lang.applyWorkspaceEdit(project.pspace.wspace, edit)
           if (save) edited.foreach(store => project.pspace.wspace.openBuffer(store).save())
         } catch {
-          case err :Throwable => window.exec.handleError(err)
+          case NonFatal(err) => window.exec.handleError(err)
         }
 
         // if the rename is confined to the current buffer, leave it dirty for review, same as any
@@ -518,7 +519,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
     Option(action.getEdit).foreach(edit => Lang.applyWorkspaceEdit(project.pspace.wspace, edit))
     Option(action.getCommand).foreach(runCommand)
   } catch {
-    case err :Throwable => window.exec.handleError(err)
+    case NonFatal(err) => window.exec.handleError(err)
   }
 
   // tabSize is mainly moot (scalafmt et al. read their own config file rather than deferring to

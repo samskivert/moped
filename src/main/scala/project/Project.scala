@@ -13,6 +13,7 @@ import java.util.function.Consumer
 import scala.collection.mutable.{ArrayBuffer, Map => MMap}
 import scala.jdk.CollectionConverters._
 import scala.reflect.ClassTag
+import scala.util.control.NonFatal
 import moped._
 import moped.util.{BufferBuilder, Close, MoreFiles, Errors}
 
@@ -306,7 +307,7 @@ class Project (val pspace :ProjectSpace, val root :Project.Root) {
     println(s"$this disposing")
     try toClose.close()
     catch {
-      case e :Throwable => log.log("$this dispose failure", e)
+      case NonFatal(e) => log.log("$this dispose failure", e)
     }
     components.values.asScala.foreach(_.close())
     components.clear()
@@ -344,7 +345,7 @@ class Project (val pspace :ProjectSpace, val root :Project.Root) {
     if (Files.exists(confFile)) try {
       value() = metameta.read(ConfigFile.readMap(confFile))
     } catch {
-      case t :Throwable =>
+      case NonFatal(t) =>
         pspace.wspace.exec.handleError(
           new Exception(s"Failed to read meta: '$confFile' (project: ${root.path})", t))
         pspace.wspace.exec.runInBG(Files.delete(confFile))

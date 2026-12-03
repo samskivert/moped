@@ -4,6 +4,8 @@
 
 package moped.major
 
+import scala.util.control.NonFatal
+
 import moped._
 import moped.util.{Chars, Paragrapher}
 
@@ -304,7 +306,7 @@ abstract class ReadingMode (env :Env) extends MajorMode(env) {
   def gotoLine () :Unit = {
     window.mini.read("Goto line:", "", gotoLineHistory, Completer.none) onSuccess { lstr =>
       val line = try { lstr.toInt } catch {
-        case e :Throwable => 1 // this is what emacs does, seems fine to me
+        case NonFatal(e) => 1 // this is what emacs does, seems fine to me
       }
       if (!buffer.mark.isDefined) buffer.mark = view.point()
       view.point() = Loc(line-1, 0)
@@ -318,7 +320,7 @@ abstract class ReadingMode (env :Env) extends MajorMode(env) {
   def gotoOffset () :Unit = {
     window.mini.read("Goto offset:", "", gotoLineHistory, Completer.none) onSuccess { offStr =>
       val offset = try { offStr.toInt } catch {
-        case e :Throwable => 0 // this is what emacs does, seems fine to me
+        case NonFatal(e) => 0 // this is what emacs does, seems fine to me
       }
       if (!buffer.mark.isDefined) buffer.mark = view.point()
       view.point() = buffer.loc(offset)

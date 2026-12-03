@@ -11,6 +11,7 @@ import java.util.stream.Collectors
 import java.util.{List => JList, HashMap}
 
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 import collection.mutable.ArrayBuffer
 import collection.{Seq => SeqV}
 import io.Source
@@ -80,7 +81,7 @@ class WorkspaceManager (app :Moped) extends AbstractService with WorkspaceServic
       // if we have no arguments, open the default workspace with a scratch buffer
       if (ws2paths.isEmpty) defaultWS.open(stage).visitScratchIfEmpty()
     } catch {
-      case e :Throwable =>
+      case NonFatal(e) =>
         val win = defaultWS.open(stage)
         win.visitScratchIfEmpty()
         win.emitError(e)
@@ -167,7 +168,7 @@ class WorkspaceImpl (val app  :Moped, val mgr  :WorkspaceManager,
     // let third parties know the window is going away, but don't let them hose us
     try win.onClose.emit(win)
     catch {
-      case e :Throwable => log.log(s"$win.onClose failure", e)
+      case NonFatal(e) => log.log(s"$win.onClose failure", e)
     }
 
     val infoIds = infoWindows.entrySet.asScala.filter(_.getValue == win).map(_.getKey)
@@ -182,7 +183,7 @@ class WorkspaceImpl (val app  :Moped, val mgr  :WorkspaceManager,
       win.dispose(willClose)
       win.stage.close()
     } catch {
-      case e :Throwable => log.log(s"Internal error closing $win", e)
+      case NonFatal(e) => log.log(s"Internal error closing $win", e)
     }
 
     // if we just closed our last window, close this workspace

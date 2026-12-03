@@ -6,6 +6,7 @@ package moped.impl
 
 import java.util.ArrayDeque
 import java.util.concurrent.{Callable, Executor, ExecutionException, FutureTask}
+import scala.util.control.NonFatal
 import moped._
 
 /** Implements the machinery of a concurrent sequential process. A queue of actions is maintained
@@ -43,7 +44,7 @@ class Plumbing[P] (exec :Executor, process : => P) extends Pipe.Impl[P] with Run
     val p = Promise[R]()
     execute(new Runnable() {
       override def run () = try p `succeed` f(_process)
-                            catch { case t :Throwable => p `fail` t }
+                            catch { case NonFatal(t) => p `fail` t }
     })
     p
   }
@@ -59,7 +60,7 @@ class Plumbing[P] (exec :Executor, process : => P) extends Pipe.Impl[P] with Run
     var op = pop()
     while (op != null) {
       try op.run()
-      catch { case t :Throwable => reportError(t) }
+      catch { case NonFatal(t) => reportError(t) }
       op = pop()
     }
     Pipe.curpipe.set(null)

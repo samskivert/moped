@@ -9,6 +9,7 @@ import java.io.{BufferedReader, BufferedWriter, InputStreamReader, StringReader}
 import java.nio.file.{Files, Path, Paths, StandardCopyOption}
 import java.nio.file.attribute.PosixFileAttributeView
 import java.util.zip.ZipFile
+import scala.util.control.NonFatal
 
 /** A place from which to read and optionally to which to write data. This is slightly more general
   * than file in that it allows Moped to seamlessly read data from `.zip`. and `.jar` file entries,
@@ -49,7 +50,7 @@ abstract class Store extends Comparable[Store] {
   def lastModified :Long = file.map { path =>
     try if (Files.exists(path)) Files.getLastModifiedTime(path).toMillis else 0L
     catch {
-      case e :Throwable => System.err.println(s"lastModified failed $path: $e") ; 0L
+      case NonFatal(e) => System.err.println(s"lastModified failed $path: $e") ; 0L
     }
   } || 0L
 

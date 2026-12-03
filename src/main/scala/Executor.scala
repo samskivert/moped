@@ -5,6 +5,7 @@
 package moped
 
 import java.util.concurrent.{Executor => JExecutor, ExecutorService}
+import scala.util.control.NonFatal
 
 /** Handles invoking execution units on the UI thread and background threads.
   * @param ui runs operations on the UI thread.
@@ -29,7 +30,7 @@ class Executor (
     * results back on the UI thread.
     */
   def runOnUI (op :Runnable) :Unit = ui.execute(new Runnable() {
-    override def run () = try op.run() catch { case t :Throwable => handleError(t) }
+    override def run () = try op.run() catch { case NonFatal(t) => handleError(t) }
   })
 
   /** Invokes `op` on a background thread. There are a pool of background threads, so multiple
@@ -41,7 +42,7 @@ class Executor (
 
   /** A Scala-friendly [[runOnUI(Runnable)]]. */
   def runOnUI[U] (op : => U) :Unit = ui.execute(new Runnable() {
-    override def run () = try op catch { case t :Throwable => handleError(t) }
+    override def run () = try op catch { case NonFatal(t) => handleError(t) }
   })
 
   /** A Scala-friendly [[runInBG(Runnable)]]. */
@@ -55,7 +56,7 @@ class Executor (
   def runAsync[R] (op : => R) :Future[R] = {
     val result = uiPromise[R]
     bg.execute(new Runnable() {
-      override def run () = try result.succeed(op) catch { case t :Throwable => result.fail(t) }
+      override def run () = try result.succeed(op) catch { case NonFatal(t) => result.fail(t) }
     })
     result
   }

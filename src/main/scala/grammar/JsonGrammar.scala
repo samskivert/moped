@@ -7,6 +7,7 @@ package moped.grammar
 import scala.jdk.CollectionConverters._
 import com.eclipsesource.json._
 import java.nio.file.{Files, Path, Paths}
+import scala.util.control.NonFatal
 import moped._
 
 object JsonGrammar {
@@ -67,7 +68,7 @@ object JsonGrammar {
       })
     case _ => Nil
   } catch {
-    case t :Throwable => warn(s"Invalid captures: '$json': $t") ; Nil
+    case NonFatal(t) => warn(s"Invalid captures: '$json': $t") ; Nil
   }
 
   def warn (msg :String) = System.err.println(msg)

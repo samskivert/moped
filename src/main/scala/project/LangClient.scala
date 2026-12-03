@@ -11,6 +11,7 @@ import java.util.concurrent.{CompletableFuture, ExecutorService}
 import java.util.{Arrays, Collections, List => JList, HashMap, HashSet}
 import scala.annotation.nowarn
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 
 import org.eclipse.lsp4j._
 import org.eclipse.lsp4j.jsonrpc.messages.{Either, Message}
@@ -680,7 +681,7 @@ abstract class LangClient (
         Lang.applyWorkspaceEdit(project.pspace.wspace, params.getEdit)
         rsp.complete(new ApplyWorkspaceEditResponse(true))
       } catch {
-        case err :Throwable =>
+        case NonFatal(err) =>
           trace(s"applyEdit failed: $err")
           val failed = new ApplyWorkspaceEditResponse(false)
           failed.setFailureReason(err.getMessage)

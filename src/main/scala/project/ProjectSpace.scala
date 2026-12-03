@@ -10,6 +10,7 @@ import java.util.HashMap
 import java.util.stream.Collectors
 import scala.collection.mutable.{ArrayBuffer, Map => MMap}
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 
 import moped._
 import moped.major.TextConfig
@@ -151,7 +152,7 @@ class ProjectSpace (val wspace :Workspace, val msvc :MetaService)
         client `onFailure` project.exec.handleError
         Some(client)
       } catch {
-        case t :Throwable => project.exec.handleError(t) ; None
+        case NonFatal(t) => project.exec.handleError(t) ; None
       })
   }
 

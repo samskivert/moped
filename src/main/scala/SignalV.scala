@@ -5,6 +5,7 @@
 package moped
 
 import java.util.concurrent.Executor
+import scala.util.control.NonFatal
 
 /** A view of a [[Signal]] on which one may listen but via which one cannot emit value. */
 class SignalV[+T] extends Reactor {
@@ -124,7 +125,7 @@ class SignalV[+T] extends Reactor {
         try {
           cons.notify(value)
         } catch {
-          case t :Throwable =>
+          case NonFatal(t) =>
             if (err == null) err = new ReactionException()
             err `addSuppressed` t
         }

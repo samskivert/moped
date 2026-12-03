@@ -7,6 +7,7 @@ package moped.grammar
 import java.nio.file.{Files, Paths}
 import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
+import scala.util.control.NonFatal
 import moped._
 import moped.grammar.Matcher
 
@@ -102,7 +103,7 @@ object Sitter {
       val codeLoc = Paths.get(getClass.getProtectionDomain.getCodeSource.getLocation.toURI)
       val dir = if (Files.isRegularFile(codeLoc)) codeLoc.getParent else codeLoc
       Some(dir.resolve(fileName))
-    } catch { case _ :Throwable => None }
+    } catch { case NonFatal(_) => None }
     val devBuild = Paths.get(System.getProperty("user.dir"), "native", "build", fileName)
     besideCode.toSeq :+ devBuild
   }

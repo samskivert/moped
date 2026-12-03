@@ -7,6 +7,7 @@ package moped.minor
 import java.nio.file.Paths
 import java.util.regex.Pattern
 import scala.jdk.CollectionConverters._
+import scala.util.control.NonFatal
 
 import moped._
 import moped.major.TextConfig
@@ -105,7 +106,7 @@ class MetaMode (env :Env) extends MinorMode(env) {
         override protected def shouldExtend (comp :String) = !p.matcher(comp).matches()
       }
     } catch {
-      case e :Throwable =>
+      case NonFatal(e) =>
         window.popStatus("Invalid file-complete-exclude regexp:", e.getMessage)
         Completer.file(editor.exec)
     }

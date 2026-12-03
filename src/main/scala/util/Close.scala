@@ -4,6 +4,8 @@
 
 package moped.util
 
+import scala.util.control.NonFatal
+
 import collection.mutable.ArrayBuffer
 
 import moped._
@@ -41,7 +43,7 @@ object Close {
       val iter = _acs.iterator ; while (iter.hasNext) {
         try iter.next().close()
         catch {
-          case t :Throwable =>
+          case NonFatal(t) =>
             if (exn == null) exn = new RuntimeException("Close failure(s).")
             exn.addSuppressed(t)
         }

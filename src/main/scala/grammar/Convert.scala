@@ -6,6 +6,7 @@ package moped.grammar
 
 import java.io.File
 import java.nio.file.Paths
+import scala.util.control.NonFatal
 
 object Convert {
 
@@ -20,6 +21,6 @@ object Convert {
       case suff => println(s"Unknown file suffix '$suff'")
     }
   } catch {
-    case e :Throwable => e.printStackTrace(System.err)
+    case NonFatal(e) => e.printStackTrace(System.err)
   }
 }

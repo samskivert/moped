@@ -4,3 +4,6 @@
 [submodule "native/tree-sitter-prisma"]
 	path = native/tree-sitter-prisma
 	url = https://github.com/victorhqc/tree-sitter-prisma.git
+[submodule "native/tree-sitter-moonbit"]
+	path = native/tree-sitter-moonbit
+	url = https://github.com/moonbitlang/tree-sitter-moonbit.git

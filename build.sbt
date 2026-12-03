@@ -12,7 +12,7 @@ lazy val osName = System.getProperty("os.name") match {
 // prebuilt Java artifacts (see native/tree-sitter-{swift,prisma}, added as git submodules); at
 // runtime these are loaded via TSLanguage.load, see grammar.Sitter.loadNative
 lazy val buildTreeSitterGrammars = taskKey[Seq[File]](
-  "Builds the tree-sitter-swift and tree-sitter-prisma native grammar libraries.")
+  "Builds the vendored (swift, prisma, moonbit) tree-sitter native grammar libraries.")
 
 // packages the staged distribution into a macOS .app via jpackage and installs it as
 // /Applications/Moped.app; see macapp/ (the icon and file association definitions live there)
@@ -106,6 +106,7 @@ lazy val root = project.in(file(".")).settings(
     Seq(
       build("swift", nativeDir / "tree-sitter-swift", needsGenerate = true),
       build("prisma", nativeDir / "tree-sitter-prisma", needsGenerate = false),
+      build("moonbit", nativeDir / "tree-sitter-moonbit", needsGenerate = false),
     )
   },
   Compile / compile := Def.uncached((Compile / compile).dependsOn(buildTreeSitterGrammars).value),

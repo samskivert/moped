@@ -11,7 +11,7 @@ A few orientation points:
 - Buffer text lives in `Buffer`/`Line` (`src/main/scala/Buffer.scala`, `Line.scala`), addressed by
   `Loc(row, col)` where `col` is a UTF-16 character offset (matching JVM `String` indexing).
 - Major modes live in `src/main/scala/major/`. A growing subset (Python, TypeScript, Swift, Prisma,
-  SQL) use tree-sitter for syntax highlighting via `SitterCodeMode`/`Sitter`
+  SQL, MoonBit) use tree-sitter for syntax highlighting via `SitterCodeMode`/`Sitter`
   (`src/main/scala/grammar/Sitter.scala`), which is the preferred approach for new modes; the rest
   still use the older TextMate-style `Grammar`/`Scoper` machinery (`src/main/scala/grammar/`).
 - LSP integration lives in `src/main/scala/project/` (`LangMode.scala`, `LangClient.scala`, etc.).
@@ -64,7 +64,9 @@ hand-writing a client each time:
 ./moped-cmd.sh type "hello world"              # insert literal text, as if typed; goes to an
                                                # active minibuffer prompt (e.g. after `invoke
                                                # rename-element`) if one is showing, else to the
-                                               # focused buffer's point
+                                               # focused buffer's point; commands are
+                                               # newline-delimited, so the text can't contain a
+                                               # newline: use `invoke newline` between lines
 ./moped-cmd.sh key y                          # simulate pressing the 'y' key through the normal
                                                # key-resolution pipeline (unlike `type`, this
                                                # reaches key-bound Fns and selfInsertCommand

@@ -19,6 +19,7 @@ class LangClientTest {
       classOf[ScalaLangClient],
       classOf[SwiftLangClient],
       classOf[EclipseLangClient],
+      classOf[MoonbitLangClient],
       classOf[moped.typescript.TypeScriptLangClient],
       classOf[moped.code.DartLangClient],
     )) ServiceEndpoints.getSupportedMethods(clazz)

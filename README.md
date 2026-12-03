@@ -45,11 +45,12 @@ of files to open. Or you can run it and open files via the usual Emacs `C-x C-f`
 
 Moped uses [tree-sitter-ng](https://github.com/bonede/tree-sitter-ng) for some of its language
 modes. Most grammars (e.g. Python) come as prebuilt Java artifacts pulled in as normal `sbt`
-dependencies, but a couple (Swift, Prisma) aren't published that way, so they're vendored as git
-submodules under `native/` and compiled from source as part of the `sbt` build
-(`sbt compile`/`sbt stage` will do this automatically). That compilation step requires
-`tree-sitter-cli` (e.g. `brew install tree-sitter-cli` on macOS) and a C compiler to be installed,
-in addition to the `git submodule update --init` above.
+dependencies, but a few (Swift, Prisma, MoonBit) aren't published that way, so they're vendored as
+git submodules under `native/` and compiled from source as part of the `sbt` build
+(`sbt compile`/`sbt stage` will do this automatically). That compilation step requires a C
+compiler, plus `tree-sitter-cli` (e.g. `brew install tree-sitter-cli` on macOS) for grammars like
+Swift that don't check in their generated parser, in addition to the `git submodule update --init`
+above.
 
 ## Using Moped
 
@@ -90,6 +91,7 @@ command must be on your `PATH`):
 | TypeScript | `tsconfig.json`              | `typescript-language-server`              |
 | Swift      | `Package.swift`              | `sourcekit-lsp` (via `xcrun`)             |
 | Dart       | `pubspec.yaml`               | the Dart SDK's analysis server            |
+| MoonBit    | `moon.mod` / `moon.mod.json` | `moon-lsp` (also found in `~/.moon/bin`)  |
 | Java       | Eclipse `.project` file      | Eclipse JDT LS                            |
 
 For Moped itself, install [Metals] so that `metals` is on your `PATH` (e.g. `cs install metals`

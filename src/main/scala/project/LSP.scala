@@ -105,6 +105,7 @@ object LSP {
     "yaml" -> "yaml", "yml" -> "yaml",
     "xml" -> "xml",
     "sql" -> "sql",
+    "mbt" -> "moonbit",
     "kt" -> "kotlin", "kts" -> "kotlin",
     "clj" -> "clojure", "cljs" -> "clojurescript",
     "ex" -> "elixir", "exs" -> "elixir",

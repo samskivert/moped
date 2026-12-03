@@ -59,6 +59,8 @@ hand-writing a client each time:
                                                # to position the cursor for a test
 ./moped-cmd.sh line 0                         # report the text of line 0 (handy to check the
                                                # actual buffer content, independent of rendering)
+./moped-cmd.sh syntax 3 10                    # report the syntax and styles of the char at row 3,
+                                               # col 10 (e.g. `DocComment styles=codeDocFace`)
 ./moped-cmd.sh invoke forward-char            # invoke any registered Fn by name
 ./moped-cmd.sh invoke backward-word
 ./moped-cmd.sh type "hello world"              # insert literal text, as if typed; goes to an
@@ -66,7 +68,13 @@ hand-writing a client each time:
                                                # rename-element`) if one is showing, else to the
                                                # focused buffer's point; commands are
                                                # newline-delimited, so the text can't contain a
-                                               # newline: use `invoke newline` between lines
+                                               # newline: use `invoke newline` between lines.
+                                               # NB: this inserts directly, bypassing the Fn
+                                               # dispatcher, so tree-sitter restyling (and thus
+                                               # the text's syntax, which comment filling etc.
+                                               # depend on) only catches up after the next
+                                               # `invoke`; do one (e.g. `invoke move-end-of-line`)
+                                               # before testing anything syntax-dependent
 ./moped-cmd.sh key y                          # simulate pressing the 'y' key through the normal
                                                # key-resolution pipeline (unlike `type`, this
                                                # reaches key-bound Fns and selfInsertCommand

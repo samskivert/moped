@@ -30,7 +30,8 @@ import moped._
   *     its focused frame, as if triggered by a keybinding.
   *   - `type TEXT`: inserts `TEXT` at the point of some open window's active minibuffer read (a
   *     `read`/`readopt`/`yesno` prompt), if one is showing, otherwise its focused buffer, as if
-  *     typed.
+  *     typed. Unlike real typing this doesn't go through the `Fn` dispatcher, so modes that update
+  *     on `didInvoke` (e.g. tree-sitter restyling) only see the change after the next `invoke`.
   *   - `key CHAR`: simulates a single printable-character keypress (e.g. `y`, `n`) against some
   *     open window's active minibuffer read, if one is showing, otherwise its focused frame, by
   *     synthesizing a KEY_PRESSED/KEY_TYPED pair and running it through the normal key-resolution
@@ -42,6 +43,8 @@ import moped._
   *   - `point`: reports the point (as `row,col`) of some open window's focused buffer.
   *   - `mark`: reports the mark (as `row,col`, or `none`) of some open window's focused buffer.
   *   - `line ROW`: reports the text of line `ROW` (0-indexed) of some open window's focused buffer.
+  *   - `syntax ROW COL`: reports the syntax and styles of the character at `(ROW, COL)` of some
+  *     open window's focused buffer, as `SYNTAX styles=STYLE,...`.
   *   - `click X Y [COUNT]`: simulates a primary-button mouse press at pixel position `(X, Y)`
   *     (relative to the buffer content, i.e. the same coordinate space `screenshot` captures) in
   *     some open window's focused frame. `COUNT` (default 1) is the click count, i.e. `2` for a
@@ -158,6 +161,21 @@ class Server (app :Moped) extends Thread {
             val row = arg("line ").toInt
             if (row < 0 || row >= f.view.buffer.lines.size) "error: no such line"
             else f.view.buffer.lines(row).asString
+          case Some(_) => "error: no buffer"
+          case None => "error: no open window"
+        }
+      })
+      case c if c `startsWith` "syntax " => Some(onUIBlocking {
+        focusedFrame match {
+          case Some(f) if f.view != null =>
+            val buf = f.view.buffer
+            arg("syntax ").split(" ").filter(_.nonEmpty) match {
+              case Array(r, c) if r.toInt >= 0 && r.toInt < buf.lines.size =>
+                val line = buf.lines(r.toInt) ; val col = c.toInt
+                if (col < 0 || col >= line.length) s"error: no column $col (line length ${line.length})"
+                else s"${line.syntaxAt(col)} styles=${line.stylesAt(col).mkString(",")}"
+              case _ => "error: usage: syntax ROW COL"
+            }
           case Some(_) => "error: no buffer"
           case None => "error: no open window"
         }

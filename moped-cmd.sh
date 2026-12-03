@@ -8,6 +8,7 @@
 #   ./moped-cmd.sh mark
 #   ./moped-cmd.sh goto 69 12          # sets point to row 69, col 12 (0-indexed), mark untouched
 #   ./moped-cmd.sh line 0
+#   ./moped-cmd.sh syntax 3 10         # reports the syntax and styles of the char at row 3, col 10
 #   ./moped-cmd.sh invoke forward-char
 #   ./moped-cmd.sh type "hello world"     # types into an active minibuffer prompt if one is
 #                                          # showing (e.g. after `invoke rename-element`), else

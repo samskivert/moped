@@ -76,6 +76,9 @@ class SwiftMode (env :Env) extends SitterCodeMode(env) {
     )
   }
 
+  // `///` comments are doc comments
+  override def docComments = Map("comment" -> "///")
+
   override def syntaxes = Map(
     "comment" -> (_ => Syntax.LineComment),
     "multiline_comment" -> (_ => Syntax.BlockComment),
@@ -109,6 +112,7 @@ class SwiftMode (env :Env) extends SitterCodeMode(env) {
     override def blockOpen   = "/*"
     override def blockClose  = "*/"
     override def docOpen     = "/**"
+    override def docPrefix   = "///"
   }
 
   // TODO: more things!

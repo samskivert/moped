@@ -32,7 +32,7 @@ class SqlMode (env :Env) extends SitterCodeMode(env) {
       "smallserial", "string", "text", "time", "timestamp", "timestamptz", "tinyint", "uuid",
       "varbinary", "varchar", "varying", "xml")
 
-    typeKeywords.map(kw => s"keyword_$kw" -> always(typeStyle)).toMap ++ Map(
+    typeKeywords.map(kw => s"keyword_$kw" -> always(typeStyle)).toMap ++ Map[String, Styler](
       "comment" -> always(commentStyle),
       "marginalia" -> always(commentStyle),
 

@@ -26,14 +26,14 @@ lazy val macupdate = taskKey[Unit](
 lazy val root = project.in(file(".")).settings(
   name := "Moped",
   version := "0.1.0-SNAPSHOT",
-  scalaVersion := "3.8.4",
+  scalaVersion := "3.10.1",
   scalacOptions += "-deprecation",
   fork := true,
 
   resolvers += "Local Maven Repository" at Path.userHome.asFile.toURI.toURL.toString + ".m2/repository",
 
-  libraryDependencies += "com.google.guava" % "guava" % "33.6.0-jre",
-  libraryDependencies += "com.googlecode.plist" % "dd-plist" % "1.28",
+  libraryDependencies += "com.google.guava" % "guava" % "33.8.0-jre",
+  libraryDependencies += "com.googlecode.plist" % "dd-plist" % "1.31",
   libraryDependencies += "com.eclipsesource.minimal-json" % "minimal-json" % "0.9.5",
   libraryDependencies += "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.24.0",
   libraryDependencies += "org.eclipse.lsp4j" % "org.eclipse.lsp4j.websocket.jakarta" % "0.24.0",

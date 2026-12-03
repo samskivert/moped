@@ -104,7 +104,7 @@ class TypeScriptMode (env :Env) extends SitterCodeMode(env) {
     val predefinedTypes = Set("any", "unknown", "never", "symbol", "boolean", "void")
 
     keywords.map(_ -> always(keywordStyle)).toMap ++
-    predefinedTypes.map(_ -> always(typeStyle)).toMap ++ Map(
+    predefinedTypes.map(_ -> always(typeStyle)).toMap ++ Map[String, Styler](
     "comment" -> always(commentStyle),
     "html_comment" -> always(commentStyle),
 

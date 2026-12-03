@@ -73,6 +73,10 @@ class Server (app :Moped) extends Thread {
             process(line).foreach(out.println)
             line = in.readLine()
           }
+        } catch {
+          // e.g. the client disconnected before reading every response ("Connection reset");
+          // that only ends this connection, it mustn't take down the whole server
+          case e :java.io.IOException => app.logger.log(s"Command connection failed: $e")
         } finally csock.close()
       }
     } catch {

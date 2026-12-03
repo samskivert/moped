@@ -81,7 +81,9 @@ lazy val root = project.in(file(".")).settings(
         "Did you run `git submodule update --init`?")
       val srcDir = grammarDir / "src"
       val parserC = srcDir / "parser.c"
-      if (needsGenerate && !parserC.exists) {
+      // regenerate if grammar.js is newer than the (gitignored) generated parser, e.g. because the
+      // submodule was moved to a new commit, otherwise we'd keep compiling the old grammar's parser
+      if (needsGenerate && stale(Seq(grammarDir / "grammar.js"), parserC)) {
         log.info(s"Generating tree-sitter-$name parser (tree-sitter generate)...")
         if (Process(Seq("tree-sitter", "generate"), grammarDir).! != 0)
           sys.error(s"`tree-sitter generate` failed for tree-sitter-$name; " +

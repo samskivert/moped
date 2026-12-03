@@ -22,49 +22,41 @@ class SwiftMode (env :Env) extends SitterCodeMode(env) {
 
   override def langId = Sitter.loadNative("swift", "tree_sitter_swift")
 
-  override def styles = Map(
+  override def styles = {
+    // keywords the grammar exposes as anonymous tokens (taken from its node-types.json, minus
+    // non-keyword tokens like the `u` in `\u{...}` string escapes and the bare words that follow
+    // `#` in `#file`, `#available(...)` etc.); a keyword used as an identifier (e.g. a variable
+    // named `copy`) parses as a `simple_identifier` instead, so these are safe to style
+    // unconditionally; local to this method for the same reason as TypeScriptMode's keyword set
+    // (SitterCodeMode's constructor calls `styles` before our fields are initialized)
+    val keywords = Set(
+      "#if", "#elseif", "#else", "#endif", "@autoclosure", "@escaping", "_modify",
+      "actor", "any", "as", "associatedtype", "async", "await", "borrowing", "break", "case",
+      "class", "consume", "consuming", "continue", "convenience", "copy", "deinit", "didSet",
+      "discard", "distributed", "do", "dynamic", "each", "else", "enum", "extension",
+      "fallthrough", "fileprivate", "for", "func", "get", "guard", "if", "import", "in",
+      "indirect", "infix", "init", "inout", "internal", "is", "isolated", "lazy", "let", "macro",
+      "mutating", "nonisolated", "nonmutating", "nonsending", "open", "operator", "optional",
+      "override", "package", "postfix", "precedencegroup", "prefix", "private", "protocol",
+      "public", "repeat", "required", "return", "self", "sending", "set", "some", "static",
+      "struct", "subscript", "switch", "try", "typealias", "unowned", "unowned(safe)",
+      "unowned(unsafe)", "unsafe", "var", "weak", "while", "willSet", "yield",
+      // these are named nodes rather than anonymous tokens (either external scanner tokens, or
+      // rules that match a single keyword, like `inheritance_modifier: $ => "final"`)
+      "catch_keyword", "default_keyword", "throw_keyword", "throws", "where_keyword",
+      "inheritance_modifier", "self_expression", "super_expression")
+
+    keywords.map(_ -> always(keywordStyle)).toMap ++ Map[String, Styler](
     "comment" -> always(commentStyle),
+    "multiline_comment" -> always(commentStyle),
 
     "integer_literal" -> always(constantStyle),
     "line_string_literal" -> always(stringStyle),
     "raw_str_end_part" -> always(stringStyle),
 
-    "import" -> always(keywordStyle),
-    "typealias" -> always(keywordStyle),
-    "struct" -> always(keywordStyle),
-    "class" -> always(keywordStyle),
-    "protocol" -> always(keywordStyle),
-    "enum" -> always(keywordStyle),
-    "extension" -> always(keywordStyle),
-
-    "mutating" -> always(keywordStyle),
-    "static" -> always(keywordStyle),
-    "private" -> always(keywordStyle),
-
-    "func" -> always(keywordStyle),
-    "init" -> always(keywordStyle),
-    "inout" -> always(keywordStyle),
-    "throws" -> always(keywordStyle),
-    "in" -> always(keywordStyle),
-
-    "for" -> always(keywordStyle),
-    "while" -> always(keywordStyle),
-    "if" -> always(keywordStyle),
-    "else" -> always(keywordStyle),
-    "guard" -> always(keywordStyle),
-    "return" -> always(keywordStyle),
-    "switch" -> always(keywordStyle),
-    "case" -> always(keywordStyle),
-    "default_keyword" -> always(keywordStyle),
-    "continue" -> always(keywordStyle),
-    "break" -> always(keywordStyle),
-
-    "let" -> always(keywordStyle),
-    "var" -> always(keywordStyle),
-    "self" -> always(keywordStyle),
-    "nil" -> always(keywordStyle),
-    "try" -> always(keywordStyle),
-    "throw_keyword" -> always(keywordStyle),
+    "true" -> always(constantStyle),
+    "false" -> always(constantStyle),
+    "nil_literal" -> always(constantStyle),
 
     // "&&" -> always(keywordStyle),
     // "||" -> always(keywordStyle),
@@ -81,11 +73,12 @@ class SwiftMode (env :Env) extends SitterCodeMode(env) {
       case "enum_entry" => typeStyle
       case _ => variableStyle
     })
-  )
+    )
+  }
 
   override def syntaxes = Map(
     "comment" -> (_ => Syntax.LineComment),
-    // syntaxer("comment.block", Syntax.DocComment),
+    "multiline_comment" -> (_ => Syntax.BlockComment),
 
     "integer_literal" -> (_ => Syntax.OtherLiteral),
     "line_string_literal" -> (_ => Syntax.StringLiteral),

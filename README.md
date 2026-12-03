@@ -36,7 +36,7 @@ Moped is built with [SBT]. You can build and package it by running:
 sbt stage
 ```
 
-Which will create a distribution in `target/out/jvm/scala-3.8.4/moped/universal/stage`.
+Which will create a distribution in `target/out/jvm/scala-3.X.Y/moped/universal/stage`.
 
 You can run it from there via the `bin/moped` or `bin/moped.bat` files, optionally passing the names
 of files to open. Or you can run it and open files via the usual Emacs `C-x C-f`.

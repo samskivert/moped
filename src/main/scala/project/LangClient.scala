@@ -219,7 +219,7 @@ abstract class LangClient (
   // connect to the language server process either implicitly (via stdio) or over a websocket
   serverPort.match {
     case Some(port) =>
-      import javax.websocket._
+      import jakarta.websocket._
       import org.eclipse.lsp4j.websocket.jakarta._
       debugRead(serverProc.getInputStream, "STDOUT")
       val endpoint = new WebSocketEndpoint[LanguageServer] {
@@ -420,7 +420,7 @@ abstract class LangClient (
           }
         }
         val (text, cursorOffset) =
-          if (insertTextFormat == InsertTextFormat.Snippet) stripSnippet(rawText)
+          if (insertTextFormat == InsertTextFormat.Snippet) LSP.stripSnippet(rawText)
           else (rawText, rawText.length)
         // additionalTextEdits (e.g. auto-inserting an import) apply alongside the main edit;
         // applyTextEdits sorts and applies them back-to-front so they don't invalidate one another
@@ -462,43 +462,6 @@ abstract class LangClient (
         view.popup() = Popup.buffer(popbuf, Popup.UpRight(view.point()))
       }
     })
-  }
-
-  // converts LSP snippet syntax (tabstops `$1`/`${1:default}`/`${1|a,b|}`, escapes `\$`/`\}`/`\\`)
-  // into plain text, using each placeholder's default text if present; we don't support
-  // interactive tab-stop cycling, just landing the point at a sensible spot afterward (the first
-  // tabstop's position, or the end of the text if there were none)
-  private def stripSnippet (text :String) :(String, Int) = {
-    val out = new StringBuilder
-    var firstTabstop = -1
-    var ii = 0
-    val n = text.length
-    while (ii < n) {
-      val c = text.charAt(ii)
-      if (c == '\\' && ii+1 < n) { out.append(text.charAt(ii+1)) ; ii += 2 }
-      else if (c == '$' && ii+1 < n) {
-        ii += 1
-        if (text.charAt(ii) == '{') {
-          val close = text.indexOf('}', ii)
-          val (body, next) =
-            if (close < 0) (text.substring(ii+1), n) else (text.substring(ii+1, close), close+1)
-          ii = next
-          val colon = body.indexOf(':') ; val pipe = body.indexOf('|')
-          val default =
-            if (colon >= 0) body.substring(colon+1)
-            else if (pipe >= 0) body.substring(pipe+1, body.lastIndexOf('|'))
-            else ""
-          if (firstTabstop < 0) firstTabstop = out.length
-          out.append(default)
-        } else {
-          val start = ii
-          while (ii < n && Character.isDigit(text.charAt(ii))) ii += 1
-          if (ii == start) out.append('$') // lone '$', not followed by a digit or '{'; keep it literal
-          else if (firstTabstop < 0) firstTabstop = out.length
-        }
-      } else { out.append(c) ; ii += 1 }
-    }
-    (out.toString, if (firstTabstop >= 0) firstTabstop else out.length)
   }
 
   // converts a character offset within `text` (as inserted starting at `start`) into a Loc,
@@ -775,7 +738,7 @@ abstract class LangClient (
         project.notes(store)() = Seq() ++ diags.asScala.map(diag => Note(
           store,
           Region(LSP.fromPos(diag.getRange.getStart), LSP.fromPos(diag.getRange.getEnd)),
-          diag.getMessage,
+          LSP.message(diag),
           Option(diag.getSeverity) map sevToNote getOrElse Severity.Error))
       }
       diagnosticsChanged.emit(())
@@ -912,6 +875,13 @@ abstract class LangClient (
 
   override def refreshDiagnostics () :CompletableFuture[Void] =
     CompletableFuture.completedFuture(null)
+
+  override def refreshFoldingRanges () :CompletableFuture[Void] =
+    CompletableFuture.completedFuture(null)
+
+  override def refreshTextDocumentContent (
+    params :TextDocumentContentRefreshParams
+  ) :CompletableFuture[Void] = CompletableFuture.completedFuture(null)
 
   protected def trace (msg :Any) :Unit = {
     if (debugMode) println(s"$name langserver: $msg")

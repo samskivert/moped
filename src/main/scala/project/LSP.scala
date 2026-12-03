@@ -31,6 +31,57 @@ object LSP {
   def toScala[A,B] (either :Either[A, B]) =
     if (either.isLeft) Left(either.getLeft) else Right(either.getRight)
 
+  /** Returns a diagnostic's message as plain text. Since LSP 3.18 a message may be
+    * `MarkupContent`, in which case we use its raw (likely markdown) text. */
+  def message (diag :Diagnostic) :String = toScala(diag.getMessage) match {
+    case Left(text) => text
+    case Right(markup) => markup.getValue
+  }
+
+  /** Converts a `TextDocumentEdit` edit to a plain `TextEdit`. Since LSP 3.18 these may be
+    * `SnippetTextEdit`s, which we flatten to plain text (see [[stripSnippet]]). */
+  def toTextEdit (edit :Either[TextEdit, SnippetTextEdit]) :TextEdit = toScala(edit) match {
+    case Left(te) => te
+    case Right(ste) => new TextEdit(ste.getRange, stripSnippet(ste.getSnippet.getValue)._1)
+  }
+
+  // converts LSP snippet syntax (tabstops `$1`/`${1:default}`/`${1|a,b|}`, escapes `\$`/`\}`/`\\`)
+  // into plain text, using each placeholder's default text if present; we don't support
+  // interactive tab-stop cycling, just landing the point at a sensible spot afterward (the first
+  // tabstop's position, or the end of the text if there were none)
+  def stripSnippet (text :String) :(String, Int) = {
+    val out = new StringBuilder
+    var firstTabstop = -1
+    var ii = 0
+    val n = text.length
+    while (ii < n) {
+      val c = text.charAt(ii)
+      if (c == '\\' && ii+1 < n) { out.append(text.charAt(ii+1)) ; ii += 2 }
+      else if (c == '$' && ii+1 < n) {
+        ii += 1
+        if (text.charAt(ii) == '{') {
+          val close = text.indexOf('}', ii)
+          val (body, next) =
+            if (close < 0) (text.substring(ii+1), n) else (text.substring(ii+1, close), close+1)
+          ii = next
+          val colon = body.indexOf(':') ; val pipe = body.indexOf('|')
+          val default =
+            if (colon >= 0) body.substring(colon+1)
+            else if (pipe >= 0) body.substring(pipe+1, body.lastIndexOf('|'))
+            else ""
+          if (firstTabstop < 0) firstTabstop = out.length
+          out.append(default)
+        } else {
+          val start = ii
+          while (ii < n && Character.isDigit(text.charAt(ii))) ii += 1
+          if (ii == start) out.append('$') // lone '$', not followed by a digit or '{'; keep it literal
+          else if (firstTabstop < 0) firstTabstop = out.length
+        }
+      } else { out.append(c) ; ii += 1 }
+    }
+    (out.toString, if (firstTabstop >= 0) firstTabstop else out.length)
+  }
+
   // maps a file extension to its standard LSP "language identifier" (see the LSP spec's "Text
   // Document Item" section); most servers are lenient and just warn/correct when handed the bare
   // extension instead (e.g. "ts" instead of "typescript"), but there's no reason not to send the

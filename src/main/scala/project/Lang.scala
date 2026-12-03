@@ -127,7 +127,8 @@ object Lang {
     }
     val docChanges = edit.getDocumentChanges
     if (docChanges != null) docChanges.asScala.foreach(change => LSP.toScala(change) match {
-      case Left(tde) => applyChange(tde.getTextDocument.getUri, tde.getEdits.asScala.toSeq)
+      case Left(tde) =>
+        applyChange(tde.getTextDocument.getUri, tde.getEdits.asScala.toSeq.map(LSP.toTextEdit))
       case Right(op :CreateFile) => createFile(op)
       case Right(op :RenameFile) => renameFile(wspace, op)
       case Right(op :DeleteFile) => deleteFile(wspace, op)

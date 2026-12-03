@@ -72,8 +72,8 @@ class LangDiagnosticsMode (env :Env, ctx :LangDiagnosticsConfig.Context) extends
         val sev = Option(diag.getSeverity).map(toSeverity) getOrElse Severity.Error
         val note = Note(
           store, Region(LSP.fromPos(start), LSP.fromPos(diag.getRange.getEnd)),
-          diag.getMessage, sev)
-        val text = s"  ${start.getLine+1}:${start.getCharacter+1}: ${firstLine(diag.getMessage)}"
+          LSP.message(diag), sev)
+        val text = s"  ${start.getLine+1}:${start.getCharacter+1}: ${firstLine(LSP.message(diag))}"
         lines += Line.builder(text).
           withStyle(ProjectConfig.noteStyle(note), 0, text.length).
           withLineTag(Visit.Tag(note)).

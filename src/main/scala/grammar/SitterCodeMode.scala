@@ -5,7 +5,7 @@
 package moped.grammar
 
 import moped._
-import moped.code.CodeMode
+import moped.code.{CodeConfig, CodeMode}
 import moped.util.Errors
 
 import org.treesitter._
@@ -34,8 +34,17 @@ abstract class SitterCodeMode (env :Env) extends CodeMode(env) {
     * backtick-delimited code, and `@param`/`@property` names within it. See `Sitter`. */
   def docStylers :Map[String, (String, String, String)] = Map()
 
+  /** Maps a comment node type (e.g. "comment") to the prefix (e.g. "///") that marks comments of
+    * that type as doc comments. Matching comments get `docStyle` and the `DocComment` syntax, so
+    * that the [[commenter]]'s `docPrefix` is used when filling them and continuing them onto a new
+    * line. */
+  def docComments :Map[String, String] = Map()
+
   /** Handles parsing the buffer and applying styles and syntaxes. */
-  val sitter = Sitter(langId, buffer, styles, syntaxes, docStylers, fallbackStyles).connect(buffer, disp.didInvoke)
+  val sitter = Sitter(
+    langId, buffer, styles, syntaxes, docStylers, fallbackStyles,
+    docComments.map((tpe, prefix) => tpe -> (prefix, CodeConfig.docStyle))
+  ).connect(buffer, disp.didInvoke)
 
   protected def always (style :String) = (scopes :List[String]) => style
 

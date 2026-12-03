@@ -129,7 +129,12 @@ class Sitter (
   // consulted for node types that have no entry in `stylers`; lets grammars with large families of
   // similarly-named node types (e.g. tree-sitter-sql's `keyword_*`) style them without listing
   // every one
-  fallbackStylers :PartialFunction[String, Styler] = PartialFunction.empty
+  fallbackStylers :PartialFunction[String, Styler] = PartialFunction.empty,
+  // maps a node type (e.g. "comment") to a (prefix, style) pair: nodes of that type whose text
+  // starts with the prefix (e.g. "///") are doc comments, and get that style and the DocComment
+  // syntax instead of whatever `stylers` and `syntaxers` would give them; needed because grammars
+  // generally produce the same node type for `//` and `///` comments
+  docComments :Map[String, (String, String)] = Map()
 ) {
 
   /** Returns the scope names applied to `loc` in outer- to inner-most order. */
@@ -293,11 +298,17 @@ class Sitter (
       val sloc = buf.loc(cs)
       val eloc = buf.loc(ce)
       if (sloc.row < to && eloc.row >= from) {
-        stylers.get(node.getType).orElse(fallbackStylers.lift(node.getType)).
-          flatMap(styler => Option(styler(scopes))).
-          foreach(style => buf.addStyle(style, sloc, eloc))
-        syntaxers.get(node.getType).flatMap(taxer => Option(taxer(scopes))).
-          foreach(tax => buf.setSyntax(tax, sloc, eloc))
+        docComments.get(node.getType).filter((prefix, _) => source.startsWith(prefix, cs)) match {
+          case Some((_, docStyle)) =>
+            buf.addStyle(docStyle, sloc, eloc)
+            buf.setSyntax(Syntax.DocComment, sloc, eloc)
+          case None =>
+            stylers.get(node.getType).orElse(fallbackStylers.lift(node.getType)).
+              flatMap(styler => Option(styler(scopes))).
+              foreach(style => buf.addStyle(style, sloc, eloc))
+            syntaxers.get(node.getType).flatMap(taxer => Option(taxer(scopes))).
+              foreach(tax => buf.setSyntax(tax, sloc, eloc))
+        }
         docStylers.get(node.getType).foreach { case (tagStyle, codeStyle, paramStyle) =>
           val text = source.substring(cs, ce)
           if (text.startsWith("/**")) styleDocComment(text, cs, tagStyle, codeStyle, paramStyle)

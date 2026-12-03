@@ -14,12 +14,13 @@ lazy val osName = System.getProperty("os.name") match {
 lazy val buildTreeSitterGrammars = taskKey[Seq[File]](
   "Builds the tree-sitter-swift and tree-sitter-prisma native grammar libraries.")
 
-// packages the staged distribution into a macOS .app (and .dmg) via jpackage; see macapp/ (the
-// icon, Info.plist bits, and file association definitions live there)
-lazy val macapp = taskKey[File]("Stages the app and packages it into a macOS .app/.dmg via jpackage.")
+// packages the staged distribution into a macOS .app via jpackage and installs it as
+// /Applications/Moped.app; see macapp/ (the icon and file association definitions live there)
+lazy val macapp = taskKey[File](
+  "Stages the app, packages it into Moped.app via jpackage, and installs it in /Applications.")
 
 // updates an already-installed /Applications/Moped.app in place with freshly staged jars, without
-// repackaging the whole .app/.dmg; much faster than `macapp` for iterating during development
+// repackaging the whole .app; much faster than `macapp` for iterating during development
 lazy val macupdate = taskKey[Unit](
   "Stages the app and copies the jars/native libs into /Applications/Moped.app in place.")
 
@@ -116,12 +117,21 @@ lazy val root = project.in(file(".")).settings(
     fileConverter.value.toVirtualFile(f.toPath) -> s"lib/${f.getName}"),
 
   macapp := Def.uncached {
-    import scala.sys.process.Process
+    import scala.sys.process.{Process, ProcessLogger}
     if (osName != "mac") sys.error("The macapp task only works on macOS.")
 
     val log = streams.value.log
+    val installDir = file("/Applications/Moped.app")
+    // the installed app listens on its own debug port (see the --java-options below); refuse to
+    // replace it out from under a running instance
+    if (Process(Seq("lsof", "-t", "-i", ":32325", "-sTCP:LISTEN")).!(ProcessLogger(_ => ())) == 0)
+      sys.error(s"Moped appears to be running (port 32325 is in use); quit it before running macapp.")
+
     val stageDir = (Universal / stage).value
     val macappDir = baseDirectory.value / "macapp"
+    // jpackage refuses to overwrite an existing app image
+    val appDir = macappDir / "Moped.app"
+    IO.delete(appDir)
 
     // includes the jars as well as the native tree-sitter grammar libraries (.dylib) that
     // Universal/mappings places alongside them in stageDir/lib
@@ -136,6 +146,9 @@ lazy val root = project.in(file(".")).settings(
     val javaHome = Process(Seq("/usr/libexec/java_home")).!!.trim
     val cmd = Seq(
       s"$javaHome/bin/jpackage",
+      // just the .app; jpackage's default (a .dmg) runs a Finder AppleScript to lay out the
+      // installer window, which fails on recent macOS, and we install the .app directly anyway
+      "--type", "app-image",
       "--input", "input",
       "--icon", "package/macosx/Moped.icns",
       "--name", "Moped",
@@ -153,9 +166,13 @@ lazy val root = project.in(file(".")).settings(
     try { if (Process(cmd, macappDir).! != 0) sys.error("jpackage failed") }
     finally IO.delete(inputDir)
 
-    // jpackage's default --type on macOS is dmg; report the one it just produced, if we can find it
-    macappDir.listFiles().filter(_.getName.endsWith(".dmg")).sortBy(-_.lastModified).
-      headOption.getOrElse(macappDir)
+    // replace the installed app; ditto (rather than IO.copyDirectory) preserves the bundle's
+    // symlinks, permissions and code signature
+    log.info(s"Installing $appDir -> $installDir")
+    IO.delete(installDir)
+    if (Process(Seq("ditto", appDir.toString, installDir.toString)).! != 0)
+      sys.error(s"Failed to copy $appDir to $installDir")
+    installDir
   },
 
   macupdate := Def.uncached {

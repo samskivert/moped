@@ -4,4 +4,5 @@
 project/.bloop
 target
 native/build
-macapp/Moped-1.0.dmg
+macapp/Moped.app
+macapp/*.dmg

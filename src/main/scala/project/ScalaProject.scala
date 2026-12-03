@@ -23,7 +23,10 @@ object ScalaPlugins {
   }
 
   private def serverCmd (root :Path) :Seq[String] = {
-    Seq("metals", "-Dmetals.http=true", "-DisHttpEnabled=true")
+    // `metals` is a Coursier launcher script, which only passes `-J`-prefixed args to the JVM
+    // (anything else is passed to Metals as a program argument, which it ignores); enabling the
+    // HTTP server stops Metals prompting about it at startup (it's needed for e.g. Metals Doctor)
+    Seq("metals", "-J-Dmetals.http=on")
   }
 }
 

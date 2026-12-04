@@ -42,4 +42,10 @@ class MoonbitLangClient (proj :Project, serverCmd :Seq[String])
     extends LangClient(proj, serverCmd, None) {
 
   override def name = "MoonBit"
+
+  // moon-lsp tracks edits to open files (for hover, definition, etc.), but references and rename
+  // run off a project index that it only refreshes when notified via didChangeWatchedFiles, and
+  // that index reads the files from disk; without that notification it stays as it was when the
+  // server started, and renames land in the wrong places
+  override def indexesSavedFilesOnly = true
 }

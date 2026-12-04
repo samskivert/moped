@@ -435,6 +435,8 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
   @Fn("Renames all occurrences of the element at the point.")
   def renameElement () :Unit = {
     val loc = view.point()
+    if (client.indexesSavedFilesOnly && buffer.dirty) abort(
+      s"Save the buffer first: the ${client.name} language server renames using saved files.")
     prepareRename(loc).flatMap(placeholder =>
       window.mini.read("New name:", placeholder, renameHistory, Completer.none)).
       flatMap(name => renameElementAt(loc, name)).

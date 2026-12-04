@@ -135,6 +135,16 @@ abstract class LangClient (
     * must be JSON-serializable, same constraints as [[initializationOptions]]. */
   protected def initialConfiguration :Object = null
 
+  /** Whether this server's project-wide features (references, rename) work only from saved files,
+    * not the open buffers we sync to it. If true, we send the server a
+    * `workspace/didChangeWatchedFiles` notification whenever a buffer is saved, since such
+    * servers (e.g. moon-lsp) only reindex a file when told it changed on disk, and
+    * `rename-element` refuses to run on a modified buffer, as the server would compute the edits
+    * against the saved contents and they'd land in the wrong places. Normally a client registers
+    * file watchers and sends that notification from them; we only ever need it for files we
+    * ourselves saved. */
+  def indexesSavedFilesOnly :Boolean = false
+
   /** The execute commands supported by the server. */
   def execCommands :Set[String] = execCmds
   private var execCmds = Set[String]()
@@ -599,6 +609,11 @@ abstract class LangClient (
       o => decodeSave(o.getSave))
     if (wantDidSave) buffer.dirtyV.onValue { dirty =>
       if (!dirty) textSvc.didSave(new DidSaveTextDocumentParams(docId))
+    }
+    // and tell it the file changed on disk, if it only reindexes on that (see indexesSavedFilesOnly)
+    if (indexesSavedFilesOnly) buffer.dirtyV.onValue { dirty =>
+      if (!dirty) wspaceSvc.didChangeWatchedFiles(new DidChangeWatchedFilesParams(
+        Collections.singletonList(new FileEvent(uri, FileChangeType.Changed))))
     }
     // TODO: handle SaveOptions.includeText?
 

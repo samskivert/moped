@@ -291,6 +291,10 @@ class Sitter (
     val start = Loc(from, 0) ; val until = Loc(to, 0)
     buf.removeTags(classOf[String], isModeStyle, start, until)
     buf.removeTags(classOf[Sitter.Scopes], _ => true, start, until)
+    // syntax must be reset too, else text that was transiently part of a string or comment (e.g.
+    // everything after an as-yet unterminated `"`) keeps that syntax after the parse no longer
+    // says so, which breaks bracket matching, comment filling, etc. that rely on syntax
+    buf.setSyntax(Syntax.Default, start, until)
 
     def process (node :TSNode, scopes :List[String]) :Unit = {
       val cs = byteOffsets.toChar(node.getStartByte)

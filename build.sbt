@@ -161,6 +161,10 @@ lazy val root = project.in(file(".")).settings(
       // gives the packaged app a distinct debug-socket port from any `sbt run` dev instance
       // (which uses the default port); see impl/Moped.scala and CLAUDE.md
       "--java-options", "-Dmoped.port=32325",
+      // JavaFX 27 made Metal the default macOS pipeline; with it, windows sometimes come back
+      // from sleep painted solid white (apparently the display-link-after-wake race that
+      // JDK-8312198 fixed for AWT's Metal pipeline); the OpenGL-based ES2 pipeline doesn't do that
+      "--java-options", "-Dprism.order=es2",
     ) ++ assocArgs ++ Seq("--verbose")
 
     log.info(s"Running (in $macappDir): ${cmd.mkString(" ")}")

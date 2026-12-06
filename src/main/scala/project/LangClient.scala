@@ -435,7 +435,7 @@ abstract class LangClient (
         // after it that we'd want to overwrite
         val defaultRange =
           if (textEdit != null || itemDefaults == null) null else itemDefaults.getEditRange
-        val (mainRegion, rawText) = Option(textEdit).map(LSP.toScala) match {
+        val (serverRegion, rawText) = Option(textEdit).map(LSP.toScala) match {
           case Some(Left(edit)) => (LSP.fromRange(edit.getRange), edit.getNewText)
           case Some(Right(ire)) => (LSP.fromRange(ire.getInsert), ire.getNewText)
           case None => Option(defaultRange).map(LSP.toScala) match {
@@ -446,6 +446,14 @@ abstract class LangClient (
             case None => (region, firstNonNull(insertText, ritem.getLabel))
           }
         }
+        // the server computed its edit range when the completion was requested; if the user has
+        // since typed more (refining the list), that text follows the range, so we extend the
+        // range over it (e.g. after `c.` triggers a completion, `incr` is typed, and `increment`
+        // is accepted, the range is the empty one after the `.`, but `incr` must be replaced too)
+        val mainRegion =
+          if (serverRegion.end.row == region.end.row && serverRegion.end < region.end &&
+              serverRegion.end >= region.start) Region(serverRegion.start, region.end)
+          else serverRegion
         val isSnippet = insertTextFormat == InsertTextFormat.Snippet
         // additionalTextEdits (e.g. auto-inserting an import) apply alongside the main edit;
         // applyTextEdits sorts and applies them back-to-front so they don't invalidate one another;
@@ -568,7 +576,11 @@ abstract class LangClient (
       def completeAt (window :Window, buffer :Buffer, pos :Loc, point :Loc) = {
         buffer.state.get[Syncer].foreach { _.flushEdits() }
         // TODO: add completion context
-        val cparams = new CompletionParams(LSP.docId(buffer), LSP.toPos(pos))
+        // the position is the cursor (the end of the prefix being completed), not the start of
+        // the prefix: servers compute their edit ranges relative to it, and from the start they
+        // see no prefix at all, so their "insert" ranges (which we use) are empty and replace
+        // nothing (e.g. accepting `formatName` for `formatN` yields `formatNameformatN`)
+        val cparams = new CompletionParams(LSP.docId(buffer), LSP.toPos(point))
         LSP.adapt(textSvc.completion(cparams), window.exec).map(result => {
           val (items, itemDefaults) = LSP.toScala(result).fold(
             items => (items, null :CompletionItemDefaults),

@@ -145,6 +145,13 @@ abstract class LangClient (
     * ourselves saved. */
   def indexesSavedFilesOnly :Boolean = false
 
+  /** Gives subclasses a chance to improve a completion `item` (already resolved, if the server
+    * supports that) just before it's inserted, in place of `buffer`'s text ending at `end`. Used
+    * for servers that only ever send a bare name, to turn function completions into calls (by
+    * setting a snippet `insertText`, and maybe an `editor.action.triggerParameterHints` command to
+    * show signature help); see `MoonbitLangClient`. */
+  protected def adjustCompletion (item :CompletionItem, buffer :BufferV, end :Loc) :Unit = {}
+
   /** The execute commands supported by the server. */
   def execCommands :Set[String] = execCmds
   private var execCmds = Set[String]()
@@ -390,14 +397,20 @@ abstract class LangClient (
 
       // some servers only populate documentation/textEdit/additionalTextEdits lazily via resolve;
       // memoize so that showing the docs popup and then accepting the completion don't each pay
-      // for their own completionItem/resolve round trip
-      private lazy val resolved :Future[CompletionItem] =
-        LSP.adapt(textSvc.resolveCompletionItem(item), exec)
+      // for their own completionItem/resolve round trip; servers that don't advertise resolve
+      // support (e.g. moon-lsp) reject the request outright, so for them the item is used as is
+      private lazy val resolved :Future[CompletionItem] = serverCaps.flatMap { caps =>
+        val canResolve = Option(caps.getCompletionProvider).
+          flatMap(cp => Option(cp.getResolveProvider)).exists(_.booleanValue)
+        if (canResolve) LSP.adapt(textSvc.resolveCompletionItem(item), exec)
+        else Future.success(item)
+      }
 
       override def details (viewWidth :Int) = resolved.map(ritem => Option(ritem.getDocumentation).
         map(Format.formatDocs(Buffer.scratch("*details*"), viewWidth-4, _, grammarSvc)))
 
       override def commit (view :RBufferView, region :Region) :Future[Unit] = resolved.map { ritem =>
+        adjustCompletion(ritem, view.buffer, region.end)
         // completionItem/resolve is only obligated to *add* whatever the initial list response
         // left out (typically documentation/detail, or a lazily-computed additionalTextEdits for
         // auto-import); it's free to leave other fields like insertText/textEdit unset even when

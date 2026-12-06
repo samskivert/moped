@@ -6,6 +6,8 @@ package moped.project
 
 import java.nio.file.{Files, Path, Paths}
 
+import org.eclipse.lsp4j.{Command, CompletionItem, CompletionItemKind, InsertTextFormat}
+
 import moped._
 
 object MoonbitPlugins {
@@ -48,4 +50,89 @@ class MoonbitLangClient (proj :Project, serverCmd :Seq[String])
   // that index reads the files from disk; without that notification it stays as it was when the
   // server started, and renames land in the wrong places
   override def indexesSavedFilesOnly = true
+
+  // moon-lsp completes functions and methods with just their name (no snippet, even though we
+  // advertise snippet support), but its `detail` is always the signature, e.g. `(key : K) -> V?`,
+  // so we use that to insert a call: `name()` with the point after it, or (if it takes any
+  // required arguments) between the parens with signature help showing
+  override protected def adjustCompletion (item :CompletionItem, buffer :BufferV, end :Loc) = {
+    import MoonbitLangClient._
+    val isFunc = item.getKind == CompletionItemKind.Method ||
+      // top-level functions come back as Value (as do constants, whose detail is just a type)
+      item.getKind == CompletionItemKind.Value
+    val plain = item.getTextEdit == null && item.getInsertTextFormat != InsertTextFormat.Snippet
+    // if we're completing the name of an existing call, it already has its parens
+    val callFollows = end.col < buffer.line(end).length && buffer.charAt(end) == '('
+    if (isFunc && plain && !callFollows) params(item.getDetail).foreach { ps =>
+      val name = Option(item.getInsertText) getOrElse item.getLabel
+      if (ps.exists(isRequired(_, autofilled(item.getDetail)))) {
+        item.setInsertText(s"$name($$1)")
+        item.setCommand(new Command("Show signature", "editor.action.triggerParameterHints"))
+      } else item.setInsertText(s"$name()$$0")
+      item.setInsertTextFormat(InsertTextFormat.Snippet)
+    }
+  }
+}
+
+object MoonbitLangClient {
+
+  /** Returns the parameters in the function signature `detail` (e.g. `[T : Show](input : T) ->
+    * Unit`, possibly preceded by a `#callsite(autofill(loc))` line), or `None` if `detail` isn't a
+    * function signature (e.g. it's just a type, for a constant). */
+  def params (detail :String) :Option[Seq[String]] = if (detail == null) None else {
+    // skip the attribute line (if any) and the type parameters (if any)
+    val sig = detail.substring(detail.indexOf('\n')+1).trim
+    // (an unclosed `[` yields 0 here, which then fails the `(` check below)
+    val start = if (!sig.startsWith("[")) 0 else closing(sig, 0)+1
+    if (start >= sig.length || sig.charAt(start) != '(') None
+    else {
+      val close = closing(sig, start)
+      if (close < 0 || !sig.substring(close+1).trim.startsWith("->")) None
+      else Some(splitTop(sig.substring(start+1, close)).map(_.trim).filter(_.nonEmpty))
+    }
+  }
+
+  /** Returns the names of the parameters that the compiler fills in at the call site, per a
+    * `#callsite(autofill(loc, args_loc))` attribute in `detail`. */
+  def autofilled (detail :String) :Set[String] = {
+    val m = """#callsite\(autofill\(([^)]*)\)\)""".r.findFirstMatchIn(detail)
+    m.map(_.group(1).split(",").map(_.trim).toSet) getOrElse Set()
+  }
+
+  /** Whether the parameter `param` (e.g. `key : K`, `start? : Int`, `loc~ : SourceLoc`) must be
+    * supplied by the caller. */
+  def isRequired (param :String, autofilled :Set[String]) :Boolean = {
+    val colon = param.indexOf(':')
+    val name = (if (colon < 0) param else param.substring(0, colon)).trim
+    !name.endsWith("?") && !autofilled(name.stripSuffix("~")) &&
+      // a labelled parameter with a default (`x~ : Int = 0`) is optional too
+      splitTop(param, '=').size == 1
+  }
+
+  // returns the index of the bracket that closes the one at `open`, or -1
+  private def closing (text :String, open :Int) :Int = {
+    var depth = 0 ; var ii = open
+    while (ii < text.length) {
+      text.charAt(ii) match {
+        case '(' | '[' | '{' => depth += 1
+        case ')' | ']' | '}' => depth -= 1 ; if (depth == 0) return ii
+        case _ =>
+      }
+      ii += 1
+    }
+    -1
+  }
+
+  // splits `text` on `sep`s that aren't nested inside brackets
+  private def splitTop (text :String, sep :Char = ',') :Seq[String] = {
+    val parts = Seq.newBuilder[String]
+    var depth = 0 ; var start = 0
+    for (ii <- 0 until text.length) text.charAt(ii) match {
+      case '(' | '[' | '{' => depth += 1
+      case ')' | ']' | '}' => depth -= 1
+      case c if c == sep && depth == 0 => parts += text.substring(start, ii) ; start = ii+1
+      case _ =>
+    }
+    (parts += text.substring(start)).result()
+  }
 }

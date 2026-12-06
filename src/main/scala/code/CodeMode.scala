@@ -330,7 +330,7 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
       val chosen = active
       val region = Region(comp.start, view.point())
       clearActiveComp()
-      chosen.commit(view, region).onFailure(window.exec.handleError)
+      chosen.commit(view, region, snippets).onFailure(window.exec.handleError)
     }
 
     def clear () :Unit = {

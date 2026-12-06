@@ -21,7 +21,8 @@ import org.eclipse.lsp4j.services.{LanguageClient, LanguageServer}
 import moped._
 import moped.code.CodeCompleter
 import moped.grammar.GrammarService
-import moped.util.{BufferBuilder, Close, SubProcess}
+import moped.snippet.{SnippetExpander, Template}
+import moped.util.{Anchor, BufferBuilder, Close, SubProcess}
 
 object LangClient {
 
@@ -409,7 +410,9 @@ abstract class LangClient (
       override def details (viewWidth :Int) = resolved.map(ritem => Option(ritem.getDocumentation).
         map(Format.formatDocs(Buffer.scratch("*details*"), viewWidth-4, _, grammarSvc)))
 
-      override def commit (view :RBufferView, region :Region) :Future[Unit] = resolved.map { ritem =>
+      override def commit (
+        view :RBufferView, region :Region, snippets :SnippetExpander
+      ) :Future[Unit] = resolved.map { ritem =>
         adjustCompletion(ritem, view.buffer, region.end)
         // completionItem/resolve is only obligated to *add* whatever the initial list response
         // left out (typically documentation/detail, or a lazily-computed additionalTextEdits for
@@ -443,15 +446,21 @@ abstract class LangClient (
             case None => (region, firstNonNull(insertText, ritem.getLabel))
           }
         }
-        val (text, cursorOffset) =
-          if (insertTextFormat == InsertTextFormat.Snippet) LSP.stripSnippet(rawText)
-          else (rawText, rawText.length)
+        val isSnippet = insertTextFormat == InsertTextFormat.Snippet
         // additionalTextEdits (e.g. auto-inserting an import) apply alongside the main edit;
-        // applyTextEdits sorts and applies them back-to-front so they don't invalidate one another
+        // applyTextEdits sorts and applies them back-to-front so they don't invalidate one another;
+        // for a snippet, the main edit just clears the completed text, and the snippet is then
+        // inserted by the expander, so that the user can tab between its placeholders
+        val text = if (isSnippet) "" else rawText
         val mainEdit = new TextEdit(LSP.toRange(mainRegion), text)
         val extraEdits = Option(additionalTextEdits).map(_.asScala.toSeq) getOrElse Seq()
-        Lang.applyTextEdits(view.buffer, mainEdit +: extraEdits)
-        view.point() = locForOffset(mainRegion.start, text, cursorOffset)
+        // extra edits above the main edit (e.g. an import) shift it, so we track where it ends up
+        val anchors = new Anchor.Set(view.buffer)
+        val mainStart = anchors.add(mainRegion.start).bindLeft.shiftOnDelete
+        try Lang.applyTextEdits(view.buffer, mainEdit +: extraEdits)
+        finally anchors.close()
+        if (isSnippet) snippets.insert(Template.fromLsp(rawText), mainStart.loc, mainStart.loc)
+        else view.point() = locForOffset(mainStart.loc, text, text.length)
         Option(command).foreach {
           // some servers (e.g. java-language-server) attach a VS-Code-specific client UI command
           // like "editor.action.triggerParameterHints" to a completion instead of embedding

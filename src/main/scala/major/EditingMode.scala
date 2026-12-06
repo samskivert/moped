@@ -6,6 +6,7 @@ package moped.major
 
 import java.util.regex.PatternSyntaxException
 import moped._
+import moped.snippet.SnippetExpander
 import moped.util.{Chars, Errors, Filler}
 
 /** Configuration for [[EditingMode]]. */
@@ -32,6 +33,12 @@ abstract class EditingMode (env :Env) extends ReadingMode(env) {
   override def defaultFn :Option[String] = Some("self-insert-command")
 
   override def configDefs = EditingConfig :: super.configDefs
+  override def stylesheets = stylesheetURL("/snippet.css") :: super.stylesheets
+
+  /** Inserts snippet templates and manages the user's tabbing between their holes. Used by
+    * `SnippetMode` to expand `.snip` snippets, and by code completion to insert LSP snippet
+    * completions (e.g. a call with placeholders for each argument). */
+  lazy val snippets :SnippetExpander = new SnippetExpander(env, this)
   override def keymap = super.keymap.
     // character editing commands
     bind("delete-backward-char", "BS"). // TODO: make this delete back to mark (if set)

@@ -4,16 +4,10 @@
 
 package moped.snippet
 
-import java.lang.{StringBuffer => JStringBuilder}
-import java.util.regex.{Pattern, Matcher}
 import scala.collection.mutable.{ArrayBuffer, Builder}
 
 import moped._
 import moped.util.Chars
-
-/** Tags a primary hole in a snippet. */
-case class Hole (loc :Loc, deflen :Int, mirrors :Seq[Loc])
-// TODO: reify mirrors, and include transforms
 
 /** Metadata for a snippet. */
 case class Snippet (
@@ -49,60 +43,10 @@ case class Snippet (
   def canActivate (line :LineV, start :Int, pos :Int) :Boolean =
     lmode.canActivate(line, start, pos) && !stop(line, start)
 
-  /** Inserts this snippet into `buffer` at `loc`. Returns the list of holes in the inserted
-    * snippet. The final hole will be the "exit" point of the snippet (indicated by `$0` in the raw
-    * template).
-    */
-  def insert (buffer :Buffer, loc :Loc) :(Seq[Hole], Loc) = {
-    // we delay parsing until insertion because it's not that bad to parse one snippet just before
-    // we insert it, but parsing hundreds of snippets at startup would be troublesome
-    val holes = Seq.newBuilder[(Int,Int,Loc)]
-    var end = loc ; var exit = Loc.None
-    val iter = template.iterator ; while (iter.hasNext) {
-      val text = iter.next()
-      val m = Snippet.HolePat.matcher(text) ; var pos = 0
-      var lb :Line.Builder = null
-      while (m.find(pos)) {
-        val mpos = m.start ; val pre = text.substring(pos, mpos)
-        if (lb == null) lb = Line.builder(pre)
-        else lb += pre
-        val g2 = m.group(2) ; val g3 = m.group(3)
-        val id = (if (g2 == null) g3 else g2).toInt
-        // if the id is zero, then this is the exit point of the snippet
-        if (id == 0) exit = end + (0, lb.length)
-        else {
-          // if we have group(4) then it's a hole with default, otherwise its just a hole
-          val defstr = m.group(4)
-          def add (str :String, len :Int) :Unit = {
-            holes += ((id, len, end + (0, lb.length)))
-            lb += str
-          }
-          if (defstr == null) add("", 0) else add(defstr, defstr.length)
-        }
-        pos = m.end
-      }
-      val line = if (lb == null) Line(text) else lb.append(text.substring(pos)).build()
-      end = buffer.insert(end, line)
-      // if this is the last line and the exit is at the end of this line, then don't insert a
-      // final line break; otherwise do
-      if (iter.hasNext || exit != end) end = buffer.split(end)
-    }
-
-    // if there was no $0, put one at the end of the snippet
-    if (exit == Loc.None) exit = end
-
-    // now group the holes by id and figure out which are mirrors
-    val hmap = holes.result().groupBy(_._1)
-    val sb = Seq.newBuilder[Hole] // (hmap.size+1)
-    hmap foreach { (_, holes) =>
-      // determine which is the primary hole:
-      // either the one with the default value, or the first one in the list
-      val main = holes.find(_._2 > 0) getOrElse holes.head
-      sb += Hole(main._3, main._2, holes.filterNot(_ == main).map(_._3))
-    }
-    sb += Hole(exit, 0, Seq()) // add the faux "exit" hole
-    (sb.result(), end)
-  }
+  /** Parses this snippet's template. We delay parsing until insertion because it's not that bad
+    * to parse one snippet just before we insert it, but parsing hundreds of snippets at startup
+    * would be troublesome. */
+  def toTemplate :Template = Template.fromSnip(template)
 
   override def toString = s"Snippet($name, $triggers)\n${template.mkString("\n")}"
 }
@@ -163,8 +107,6 @@ object Snippet {
   }
 
   private def getval (line :String, key :String) = line.substring(key.length).trim
-
-  private val HolePat = Pattern.compile("""\$(([0-9]+)|\{([0-9]+):([^}]+)\})""")
 
   private[snippet] def parseSnippet (lines :List[String], recv :Snippet => Unit) = {
     var ll = lines // we'll move the line cursor along as we parse

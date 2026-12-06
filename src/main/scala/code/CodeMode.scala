@@ -305,8 +305,16 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
       val startCol = comp.start.col
       if (endCol < startCol) Seq()
       else {
-        val glob = buffer.line(comp.start).sliceString(startCol, endCol).toLowerCase
-        comp.choices.filter(c => matches(glob, c.label)).toSeq
+        val typed = buffer.line(comp.start).sliceString(startCol, endCol)
+        val glob = typed.toLowerCase
+        // choices that start with what was typed come before those that merely contain its chars
+        // in order (e.g. for `formatN`, `formatName` before `FormDataEvent`); the sort is stable,
+        // so the completer's own order (e.g. an LSP server's sortText) holds within each rank
+        def rank (label :String) =
+          if (label.startsWith(typed)) 0
+          else if (label.toLowerCase.startsWith(glob)) 1
+          else 2
+        comp.choices.filter(c => matches(glob, c.label)).toSeq.sortBy(c => rank(c.label))
       }
     }
 

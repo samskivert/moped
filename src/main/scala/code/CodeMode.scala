@@ -536,7 +536,14 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
   @Fn("""Inserts a newline and performs any other configured automatic actions. This includes
          indenting the cursor according to the mode's indentation rules, processing
          `auto-expand-block` (if enabled) and any other newline-triggered actions.""")
-  def electricNewline () :Unit = {
+  def electricNewline () :Unit =
+    // if a completion is active, ENTER just accepts it; none of the usual newline business
+    // applies, and some of it would be harmful (e.g. reindenting the line would end the snippet
+    // session of a completion that inserts a call with argument placeholders)
+    if (activeComp != null) activeComp.commit()
+    else electricNewlineNoComp()
+
+  private def electricNewlineNoComp () :Unit = {
     val p = view.point()
     val expandBlock = config(autoExpandBlock) && (
       buffer.charAt(p.prevC) == '{') && (buffer.charAt(p) == '}')

@@ -79,6 +79,11 @@ hand-writing a client each time:
                                                # key-resolution pipeline (unlike `type`, this
                                                # reaches key-bound Fns and selfInsertCommand
                                                # overrides, e.g. mini-yesno's y/n keys)
+./moped-cmd.sh press TAB                      # press a key binding (keymap syntax: TAB, S-TAB,
+                                               # C-x C-s, M-f, ENTER...), resolved through all the
+                                               # active modes' keymaps, minor modes first, falling
+                                               # through when a Fn returns false; unlike `invoke`
+                                               # (one named Fn), this tests how modes share a key
 ./moped-cmd.sh click 120 45                   # simulate a mouse press at pixel (x, y)
 ./moped-cmd.sh click 120 45 2                 # double-click (selects the word); 3 for triple
                                                # (selects the line); both also affect a following drag

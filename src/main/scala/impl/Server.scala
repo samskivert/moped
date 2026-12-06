@@ -38,6 +38,11 @@ import moped._
   *     pipeline. Unlike `type`, this triggers key-bound `Fn`s and `selfInsertCommand` overrides
   *     (e.g. `mini-yesno`'s `y`/`n` keys, which intercept the typed character before it ever
   *     reaches a text buffer, so `type "y"` silently does nothing useful there).
+  *   - `press KEYS`: presses the key binding `KEYS` (in keymap syntax, e.g. `TAB`, `S-TAB`, `C-x
+  *     C-s`, `M-f`) against some open window's active minibuffer read, if one is showing,
+  *     otherwise its focused frame. This resolves the keys through all the active modes' keymaps
+  *     (minor modes first, falling through when a `Fn` returns false), unlike `invoke`, which runs
+  *     one named `Fn`; use it to test how modes share a key, like `TAB` for snippets and completion.
   *   - `goto ROW COL`: sets the point (0-indexed) of some open window's focused buffer, without
   *     touching the mark, as if the user had clicked there.
   *   - `point`: reports the point (as `row,col`) of some open window's focused buffer.
@@ -114,6 +119,13 @@ class Server (app :Moped) extends Thread {
               case None => "error: no open window"
             }
           }
+          case None => "error: no open window"
+        }
+      })
+      case c if c `startsWith` "press " => Some(onUIBlocking {
+        app.wspMgr.anyWindow match {
+          case Some(win) =>
+            (win.activeMiniDispatcher || win.focusedDispatcher).press(arg("press ")) ; "ok"
           case None => "error: no open window"
         }
       })

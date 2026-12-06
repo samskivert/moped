@@ -15,6 +15,8 @@
 #                                          # into the focused buffer
 #   ./moped-cmd.sh key y               # simulates pressing 'y', for prompts (like mini-yesno)
 #                                       # whose keys don't just self-insert into a text buffer
+#   ./moped-cmd.sh press TAB           # presses a key binding (keymap syntax: TAB, S-TAB, C-x C-s,
+#                                       # M-f...), resolved through all active modes' keymaps
 #   ./moped-cmd.sh click 120 45
 #   ./moped-cmd.sh click 120 45 2      # double-click (word select); 3 for triple (line select)
 #   ./moped-cmd.sh drag 200 45

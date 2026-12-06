@@ -188,6 +188,8 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
     var activeIndex = 0
     def active = choices(activeIndex)
 
+    // the number of rows in the completion list popup (so details can be placed below it)
+    private var compsRows = 0
     val compsOptPop :OptValue[Popup] = view.addPopup({
       // we might end up in a situation where the first time a completion pops up, the user has
       // already typed in a refinement that matches none of the completions, but we can't clear
@@ -196,7 +198,10 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
       compsPopup(if (choices.isEmpty) Seq(Line("No completions.")) else comps)
     })
 
-    def compsPopup (comps :Seq[LineV]) = Popup.lines(comps, Popup.DnRight(comp.start))
+    def compsPopup (comps :Seq[LineV]) = {
+      compsRows = comps.size
+      Popup.lines(comps, Popup.DnRight(comp.start))
+    }
     def comps = {
       // figure out the max width of choices + sigs
       def siglen (c :Choice, gap :Int) = c.sig.map(_.length + gap) getOrElse 0
@@ -245,7 +250,7 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
       val expected = active
       active.details(view.width()).onSuccess(result => if (!cleared && (active eq expected)) result match {
         case Some(buffer) =>
-          val popup = Popup.buffer(buffer, Popup.UpRight(comp.start))
+          val popup = Popup.buffer(buffer, fitDeets(buffer))
           if (deetOptPop == null) deetOptPop = view.addPopup(popup)
           else deetOptPop() = popup
         case None =>
@@ -256,6 +261,37 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
       })
     }
     if (!choices.isEmpty) checkDeets()
+
+    // the details popup normally goes just above the completion's starting line, but if it's
+    // taller than the rows visible above that line, the popup gets pushed down to stay in the view,
+    // right over the completion list; so we trim it to fit (with a "N more lines" indicator so it
+    // doesn't look like the complete docs), and if there's barely any room above (completing on
+    // the top line or two of the view), we put it below the completion list instead
+    private def fitDeets (buffer :Buffer) :Popup.Pos = {
+      // trailing blank lines are just wasted space
+      while (buffer.lines.size > 1 && buffer.lines.last.length == 0) {
+        val last = buffer.lines.size-1
+        buffer.delete(Loc(last-1, buffer.line(last-1).length), Loc(last, 0))
+      }
+      val MinRows = 3
+      val rows = buffer.lines.size
+      // reserve a row for the popup's padding/border
+      val availAbove = comp.start.row - view.scrollTop() - 1
+      val listBottom = comp.start.row + compsRows + 1 // the row the list's bottom border is on
+      val availBelow = view.scrollTop() + view.height() - listBottom - 2
+      val (pos, avail) =
+        if (availAbove >= math.min(rows, MinRows) || availAbove >= availBelow)
+          (Popup.UpRight(comp.start), availAbove)
+        else (Popup.DnRight(Loc(listBottom, comp.start.col)), availBelow)
+      val maxRows = math.max(MinRows, avail)
+      if (rows > maxRows) {
+        val keep = maxRows-1 // the last row goes to the indicator
+        buffer.delete(Loc(keep, 0), buffer.end)
+        buffer.insert(Loc(keep, 0), Line.builder(s"... ${rows-keep} more lines ...").
+          withStyle(docStyle).build())
+      }
+      pos
+    }
 
     def extendOrAdvance () :Unit = {
       // sanity check that the point isn't somewhere crazy

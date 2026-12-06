@@ -53,8 +53,9 @@ class MoonbitLangClient (proj :Project, serverCmd :Seq[String])
 
   // moon-lsp completes functions and methods with just their name (no snippet, even though we
   // advertise snippet support), but its `detail` is always the signature, e.g. `(key : K) -> V?`,
-  // so we use that to insert a call: `name()` with the point after it, or (if it takes any
-  // required arguments) between the parens with signature help showing
+  // so we use that to turn the completion into a call with a placeholder for each required
+  // argument, e.g. `get_or_default(${1:key}, ${2:default})`, which the user can tab through;
+  // signature help shows their types too
   override protected def adjustCompletion (item :CompletionItem, buffer :BufferV, end :Loc) = {
     import MoonbitLangClient._
     val isFunc = item.getKind == CompletionItemKind.Method ||
@@ -65,10 +66,10 @@ class MoonbitLangClient (proj :Project, serverCmd :Seq[String])
     val callFollows = end.col < buffer.line(end).length && buffer.charAt(end) == '('
     if (isFunc && plain && !callFollows) params(item.getDetail).foreach { ps =>
       val name = Option(item.getInsertText) getOrElse item.getLabel
-      if (ps.exists(isRequired(_, autofilled(item.getDetail)))) {
-        item.setInsertText(s"$name($$1)")
-        item.setCommand(new Command("Show signature", "editor.action.triggerParameterHints"))
-      } else item.setInsertText(s"$name()$$0")
+      val args = ps.filter(isRequired(_, autofilled(item.getDetail)))
+      item.setInsertText(callSnippet(name, args))
+      if (!args.isEmpty) item.setCommand(
+        new Command("Show signature", "editor.action.triggerParameterHints"))
       item.setInsertTextFormat(InsertTextFormat.Snippet)
     }
   }
@@ -99,11 +100,31 @@ object MoonbitLangClient {
     m.map(_.group(1).split(",").map(_.trim).toSet) getOrElse Set()
   }
 
+  /** Returns an LSP snippet that calls `name` with the (required) parameters `params`, with a
+    * placeholder for each argument (labelled ones as `label=${n:label}`), and the exit after the
+    * call. */
+  def callSnippet (name :String, params :Seq[String]) :String = {
+    val args = params.zipWithIndex.map { (param, ii) =>
+      val pname = paramName(param)
+      if (pname.endsWith("~")) {
+        val label = pname.dropRight(1)
+        s"$label=$${${ii+1}:$label}"
+      }
+      else s"$${${ii+1}:$pname}"
+    }
+    s"$name(${args.mkString(", ")})$$0"
+  }
+
+  // the name part of a parameter (e.g. `key` for `key : K`, `start?` for `start? : Int`)
+  private def paramName (param :String) = {
+    val colon = param.indexOf(':')
+    (if (colon < 0) param else param.substring(0, colon)).trim
+  }
+
   /** Whether the parameter `param` (e.g. `key : K`, `start? : Int`, `loc~ : SourceLoc`) must be
     * supplied by the caller. */
   def isRequired (param :String, autofilled :Set[String]) :Boolean = {
-    val colon = param.indexOf(':')
-    val name = (if (colon < 0) param else param.substring(0, colon)).trim
+    val name = paramName(param)
     !name.endsWith("?") && !autofilled(name.stripSuffix("~")) &&
       // a labelled parameter with a default (`x~ : Int = 0`) is optional too
       splitTop(param, '=').size == 1

@@ -28,6 +28,14 @@ class MoonbitLangClientTest {
     assertEquals(None, params(null))
   }
 
+  @Test def testCallSnippet () :Unit = {
+    assertEquals("length()$0", callSnippet("length", Seq()))
+    assertEquals("get_or_default(${1:key}, ${2:default})$0",
+                 callSnippet("get_or_default", Seq("key : K", "default : V")))
+    assertEquals("replace_all(old=${1:old}, new=${2:new})$0",
+                 callSnippet("replace_all", Seq("old~ : StringView", "new~ : StringView")))
+  }
+
   @Test def testRequired () :Unit = {
     assertEquals(Some(Seq("key : K")), required("(key : K) -> V?"))
     assertEquals(Some(Seq()), required("(start? : Int, end? : Int) -> String"))

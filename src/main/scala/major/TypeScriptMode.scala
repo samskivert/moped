@@ -311,6 +311,11 @@ class TypeScriptLangClient (proj :Project, serverCmd :Seq[String])
     val cfg = new java.util.HashMap[String, Object]()
     cfg.put("typescript", lensPrefs)
     cfg.put("javascript", lensPrefs)
+    // have function and method completions insert a call with a placeholder for each required
+    // argument (e.g. `formatName(${1:first}, ${2:last})`), which the user can tab through; the
+    // server adds the snippet when the completion is resolved (unless a call already follows)
+    cfg.put("completions",
+      java.util.Collections.singletonMap("completeFunctionCalls", java.lang.Boolean.TRUE))
     cfg
   }
 }

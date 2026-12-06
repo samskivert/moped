@@ -84,17 +84,28 @@ object Chars {
 
   /** Returns the start and end of the "word" at the specified location in the buffer. This scans
     * backward and forward from `pos` for all characters that match the [[isWord]] predicate. */
-  def wordBoundsAt (buffer :Buffer, pos :Loc) :(Loc, Loc) = {
-    val pstart = buffer.scanBackward(isNotWord, pos)
-    val start = if (isWord(buffer.charAt(pstart))) pstart else buffer.nextChar(pstart)
-    val end = if (!isWord(buffer.charAt(start))) start
-              else buffer.scanForward(isNotWord, pos)
+  def wordBoundsAt (buffer :BufferV, pos :Loc) :(Loc, Loc) = boundsAt(buffer, pos, isWord)
+
+  /** Returns true for characters that can appear in an identifier in most programming languages:
+    * word characters plus `_`. Unlike [[isWord]] (which drives word motion, and so deliberately
+    * stops at underscores), this treats `get_or_default` as one unit. Major modes can refine this
+    * per language; see `ReadingMode.isIdentChar`. */
+  def isIdent (c :Char) :Boolean = isWord(c) || c == '_'
+
+  /** Returns the start and end of the run of characters matching `pred` that contains or ends at
+    * `pos`. Both are `pos` if there's no such run. */
+  def boundsAt (buffer :BufferV, pos :Loc, pred :Char => Boolean) :(Loc, Loc) = {
+    val notPred = (c :Char, _ :Syntax) => !pred(c)
+    val pstart = buffer.scanBackward(notPred, pos)
+    val start = if (pred(buffer.charAt(pstart))) pstart else buffer.nextChar(pstart)
+    val end = if (!pred(buffer.charAt(start))) start
+              else buffer.scanForward(notPred, pos)
     (start, end)
   }
 
   /** Returns the "word" at the specified location in the buffer. This scans backward and forward
     * from `pos` for all characters that match the [[isWord]] predicate. */
-  def wordAt (buffer :Buffer, pos :Loc) :String = {
+  def wordAt (buffer :BufferV, pos :Loc) :String = {
     val (start, end) = wordBoundsAt(buffer, pos)
     buffer.region(start, end).map(_.asString).mkString
   }

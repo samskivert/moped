@@ -61,14 +61,11 @@ class ScalaMode (env :Env) extends GrammarCodeMode(env) {
   @Fn("Queries for a type (completed by the analyzer) and adds an import for it.")
   def importType () :Unit = {
     val client = LangClient(buffer)
-    window.mini.read("Type:", wordAt(view.point()), wspace.historyRing("lang-type"),
+    window.mini.read("Type:", identAt(view.point()), wspace.historyRing("lang-type"),
                      Lang.symbolCompleter(client, Some(Lang.Kind.Type))).onSuccess(sym => {
       // ScalaCode.insertImport(buffer, sym.fqName)
     });
   }
-
-  /** Returns the "word" at the specified location in the buffer. */
-  private def wordAt (loc :Loc) = buffer.regionAt(loc, Chars.Word).map(_.asString).mkString
 }
 
 @Plugin class ScalaGrammarPlugin extends GrammarPlugin {

@@ -235,12 +235,15 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
 
     // if we have details, show those above the completion
     var deetOptPop :OptValue[Popup] = null
+    // set once this completion is cleared, after which late-arriving details must not resurrect
+    // the details popup (nothing would ever clear it again)
+    private var cleared = false
     def checkDeets () = {
       // details are resolved asynchronously (e.g. an LSP completionItem/resolve round trip); if
       // the active choice changes again before this resolves, ignore the now-stale response
       // rather than clobbering the popup for whatever is active by the time it arrives
       val expected = active
-      active.details(view.width()).onSuccess(result => if (active eq expected) result match {
+      active.details(view.width()).onSuccess(result => if (!cleared && (active eq expected)) result match {
         case Some(buffer) =>
           val popup = Popup.buffer(buffer, Popup.UpRight(comp.start))
           if (deetOptPop == null) deetOptPop = view.addPopup(popup)
@@ -331,8 +334,10 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
     }
 
     def clear () :Unit = {
+      cleared = true
       compsOptPop.clear()
       if (deetOptPop != null) deetOptPop.clear()
+      deetOptPop = null
     }
 
     def containsPoint (p :Loc) = {
@@ -347,13 +352,23 @@ abstract class CodeMode (env :Env) extends EditingMode(env) {
   /** Activates a completion at `pos`. *Note*: this moves the point to the end of the completion
     * prefix detected at `pos`. This is necessary for completion refinement to work properly. */
   def completeAt (pos :Loc) :Unit = {
-    val (pstart, pend) = Chars.wordBoundsAt(buffer, pos)
+    val (pstart, pend) = identBoundsAt(pos)
     view.point() = pend // move the point to the end of the to-be-completed prefix
     if (activeComp != null) clearActiveComp()
+    // completions resolve asynchronously, so a request can be superseded by a newer one before it
+    // resolves (e.g. typing `.` auto-triggers one, then the user requests another before that
+    // returns); a superseded response must be dropped, otherwise whichever arrives last replaces
+    // the other's ActiveComp without clearing it, leaving its popups stuck on screen
+    compRequests += 1
+    val request = compRequests
     completer.completeAt(window, buffer, pstart, pend).
       onFailure(window.emitError).
-      onSuccess(comp => if (!comp.choices.isEmpty) activeComp = new ActiveComp(comp))
+      onSuccess(comp => if (request == compRequests && !comp.choices.isEmpty) {
+        clearActiveComp()
+        activeComp = new ActiveComp(comp)
+      })
   }
+  private var compRequests = 0
 
   /** Clears the active completion, if any. */
   def clearActiveComp () :Unit = {

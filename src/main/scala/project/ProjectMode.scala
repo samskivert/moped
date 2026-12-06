@@ -7,7 +7,7 @@ package moped.project
 import java.nio.file.Path
 import scala.collection.mutable.ArrayBuffer
 import moped._
-import moped.util.{BufferBuilder, Chars, Errors}
+import moped.util.{BufferBuilder, Errors}
 
 /** Provides configuration for [[ProjectMode]]. */
 object ProjectConfig extends Config.Defs {
@@ -220,7 +220,4 @@ class ProjectMode (env :Env) extends MinorMode(env) {
     // track our last execution in the workspace state
     wspace.state[Execution]() = exec
   }
-
-  private def wordAt (loc :Loc) :String =
-    buffer.regionAt(loc, Chars.Word).map(_.asString).mkString
 }

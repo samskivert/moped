@@ -25,6 +25,22 @@ abstract class ReadingMode (env :Env) extends MajorMode(env) {
 
   override def missedFn  :Option[String] = Some("unknown-command")
 
+  /** Whether `c` can be part of an identifier in this mode's language. This determines the extent
+    * of the text that code completion replaces, and the name that LSP fns (rename, describe, etc.)
+    * extract from around the point. Defaults to [[Chars.isIdent]] (word characters plus `_`);
+    * override for languages that allow other characters in identifiers (e.g. `-` in Lisps). Word
+    * motion and the like are unaffected; they use [[Chars.isWord]]. */
+  def isIdentChar (c :Char) :Boolean = Chars.isIdent(c)
+
+  /** Returns the bounds of the identifier (per [[isIdentChar]]) that contains or ends at `pos`. */
+  def identBoundsAt (pos :Loc) :(Loc, Loc) = Chars.boundsAt(buffer, pos, isIdentChar)
+
+  /** Returns the identifier (per [[isIdentChar]]) that contains or ends at `pos`, or `""`. */
+  def identAt (pos :Loc) :String = {
+    val (start, end) = identBoundsAt(pos)
+    buffer.region(start, end).map(_.asString).mkString
+  }
+
   override def configDefs = ReadingConfig :: super.configDefs
   override def keymap = super.keymap.
     // mark manipulation commands

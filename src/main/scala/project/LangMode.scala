@@ -17,7 +17,7 @@ import moped._
 import moped.code.CodeConfig
 import moped.grammar.GrammarService
 import moped.major.ReadingMode
-import moped.util.{BufferBuilder, Chars, Errors}
+import moped.util.{BufferBuilder, Errors}
 
 /** A minor mode which provides fns for interacting with an LSP server. */
 @Minor(name="lang", tags=Array("project"), stateTypes=Array(classOf[Project], classOf[LangClient]),
@@ -39,8 +39,6 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
   private var highlighted :Seq[Region] = Seq()
   private def renameHistory = wspace.historyRing("lang-rename")
   private def symbolHistory = wspace.historyRing("lang-symbol")
-  private def wordAt (loc :Loc) :String =
-    buffer.regionAt(loc, Chars.Word).map(_.asString).mkString
 
   override def keymap = super.keymap.
     bind("describe-element",     "C-c C-d").
@@ -92,7 +90,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
         // buffer instead of an overlay that would spill off the bottom of the view
         if (popbuf.lines.length > view.height()/2) {
           val docbuf = wspace.createBuffer(
-            Store.scratch(s"*doc: ${wordAt(view.point())}*", buffer.store),
+            Store.scratch(s"*doc: ${major.identAt(view.point())}*", buffer.store),
             State.inits(Mode.Hint("help")))
           docbuf.insert(docbuf.start, popbuf.lines)
           window.focus.visit(docbuf)
@@ -390,7 +388,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
   def visitValue () :Unit = visitSymbol(Some(Lang.Kind.Value))
 
   private def visitSymbol (kind :Option[Lang.Kind]) = {
-    window.mini.read("Type:", wordAt(view.point()), symbolHistory,
+    window.mini.read("Type:", major.identAt(view.point()), symbolHistory,
                      symbolCompleter(client, kind)).onSuccess(sym => {
       client.visit(project, sym.uri, sym.range).apply(window)
     })
@@ -419,7 +417,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
     }
     // servers that don't advertise prepareRename get the old behavior: no validation round trip,
     // just moped's own local word-at-point guess
-    if (!prepareSupported) Future.success(wordAt(loc))
+    if (!prepareSupported) Future.success(major.identAt(loc))
     else {
       val pparams = new PrepareRenameParams(LSP.docId(view.buffer), LSP.toPos(loc))
       LSP.adapt(textSvc.prepareRename(pparams), view.window.exec).map {
@@ -427,7 +425,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
         case result if result.isFirst => Line.toText(buffer.region(LSP.fromRange(result.getFirst)))
         case result if result.isSecond => result.getSecond.getPlaceholder
         // PrepareRenameDefaultBehavior: server says "renameable" but leaves range detection to us
-        case _ => wordAt(loc)
+        case _ => major.identAt(loc)
       }
     }
   })
@@ -672,7 +670,7 @@ class LangMode (env :Env, major :ReadingMode) extends MinorMode(env) {
   def findUses () :Unit = {
     val doc = LSP.docId(view.buffer)
     val pos = LSP.toPos(view.point())
-    var name = wordAt(view.point())
+    var name = major.identAt(view.point())
     var req = new ReferenceParams(doc, pos, ReferenceContext());
     val initState = project.bufferState("lang-find-uses", LangFindUsesConfig.Context(name, req), client)
     window.focus.visit(project.createBuffer(s"*find-uses: ${name}*", initState))

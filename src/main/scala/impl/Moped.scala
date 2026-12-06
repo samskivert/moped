@@ -151,7 +151,15 @@ object Moped {
     }
     // if there's already a Moped instance running, pass our args to it and exit; otherwise launch
     // our fully operational mothership
-    if (!sendFiles(args)) Application.launch(classOf[Moped], args*)
+    if (!sendFiles(args)) {
+      Application.launch(classOf[Moped], args*)
+      // launch() returns once JavaFX has shut down (and `stop` has run), but the JVM won't exit
+      // until all non-daemon threads have: using `Desktop` (above) starts AWT, whose AWT-Shutdown
+      // thread can then hang around for many seconds (we've seen 5 to 40+) before it decides
+      // AWT is idle, during which time we're still bound to our server port (so a new Moped will
+      // try to hand its files off to us), and macOS shows us as running in the Dock; so just exit
+      System.exit(0)
+    }
   }
 
   private def sendFiles (args :Array[String]) :Boolean = {
